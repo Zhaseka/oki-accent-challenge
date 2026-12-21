@@ -164,7 +164,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
       )}
 
       <footer className="foot">
-        Демо growth-фичи для Oki. {mode && SOURCE_LABEL[result?.source ?? mode]}.
+        Демо growth-фичи для Oki.{mode && ` ${SOURCE_LABEL[result?.source ?? mode]}.`}
       </footer>
     </main>
   );
