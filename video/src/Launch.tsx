@@ -388,8 +388,8 @@ export const Launch = () => {
   return (
     <AbsoluteFill style={{ background: C.field, fontFamily }}>
       <Audio
-        src={staticFile("sfx/beat.wav")}
-        volume={(f) => interpolate(f, [0, 10, TOTAL - 40, TOTAL], [0, 1, 1, 0], clamp) * (voiceAt(f) ? 0.12 : 0.3)}
+        src={staticFile("vo/music.mp3")}
+        volume={(f) => interpolate(f, [0, 6, TOTAL - 45, TOTAL], [0, 1, 1, 0], clamp) * (voiceAt(f) ? 0.16 : 0.5)}
       />
       {VO.map((v) => (
         <Sequence key={v.file} from={v.from} durationInFrames={v.dur + 6} layout="none" name={`голос ${v.file}`}>
