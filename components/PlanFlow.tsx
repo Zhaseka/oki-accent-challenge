@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   assessWithAzure,
   azureAvailable,
@@ -18,9 +18,10 @@ import { buildPlan, dateRu, MINUTES, PRICES, PURPOSES, targetsFor, type Purpose 
 import { poseFor, type Pose } from "@/lib/rank";
 import { SOUNDS } from "@/lib/sounds";
 import { readJson, store } from "@/lib/store";
+import { LINES } from "@/lib/voice";
 import { normalizeWord, TEST, twisterText } from "@/lib/twisters";
-import { HeroCat } from "./HeroCat";
 import { MicWave } from "./MicWave";
+import { Oki } from "./Oki";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
 import { Share } from "./Share";
 import { TwisterWords } from "./TwisterWords";
@@ -215,8 +216,8 @@ export function PlanFlow() {
       <div className="flow-body" key={step}>
         {step === "hello" && (
           <>
-            <Say pose="mic" big>
-              Привет, я Оки! Прочитай мне три фразы, и я скажу, на каком уровне ты звучишь
+            <Say pose="mic" big line="test">
+              {LINES.test}
             </Say>
             <Card>
               <h1>Узнай свой уровень и получи план</h1>
@@ -239,16 +240,16 @@ export function PlanFlow() {
 
         {step === "test" && (
           <>
-            <Say pose={rec === "next" || rec === "stamp" ? poseFor(items[items.length - 1].a.score) : "mic"} level={rec === "rec" ? micLevel : undefined}>
+            <Say pose={rec === "next" || rec === "stamp" ? poseFor(items[items.length - 1].a.score) : "mic"} level={micLevel} listening={rec === "rec"} heard={said.size} line={error && rec === "idle" ? "deaf" : undefined} silent={camera}>
               {rec === "rec"
-                ? "Слушаю каждый звук!"
+                ? said.size === 0 ? "Ушки на макушке. Читай!" : said.size >= phrase.words.length ? "Есть, каждое слово! Жми «Готово»" : "Так-так, слушаю…"
                 : rec === "think"
                   ? "Считаю…"
                   : rec === "stamp" && result
                     ? `Твой уровень — ${result.level}!`
                     : rec === "next"
                       ? `${items[items.length - 1].a.score} из 100. ${items.length === 1 ? "Дальше чуть сложнее" : "Последняя, самая хитрая"}`
-                      : "Читай вслух в обычном темпе"}
+                      : error ? LINES.deaf : "Читай вслух в обычном темпе"}
             </Say>
             <Card>
               <p className="kicker">
@@ -414,7 +415,7 @@ export function PlanFlow() {
 
         {step === "plan" && plan && result && (
           <>
-            <Say pose="joy">{name ? `${name}, план готов!` : "Твой план готов!"}</Say>
+            <Say pose="joy" line="plan">{name ? `${name}, план готов!` : "Твой план готов!"}</Say>
             <Card>
               <div className="path">
                 <div>
@@ -571,11 +572,10 @@ function Pay({ name, next, keep, date, minutes, onDone }: { name: string; next: 
 
 /* ---------- Кирпичики ---------- */
 
-function Say({ pose, level, big, children }: { pose: Pose; level?: React.RefObject<number>; big?: boolean; children: ReactNode }) {
+function Say({ big, children, ...oki }: { big?: boolean; children: string } & Omit<ComponentProps<typeof Oki>, "text">) {
   return (
     <div className={big ? "say big" : "say"}>
-      <HeroCat pose={pose} level={level} />
-      <p>{children}</p>
+      <Oki text={children} {...oki} />
     </div>
   );
 }

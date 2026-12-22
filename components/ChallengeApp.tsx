@@ -19,13 +19,17 @@ import { poseFor, verdictFor } from "@/lib/rank";
 import type { Sound } from "@/lib/sounds";
 import { LEVEL_TEXT, levelFor, nativeLikeness } from "@/lib/level";
 import { getTwister, GROUPS, nextTwister, normalizeWord, twistersIn, twisterText, type Twister } from "@/lib/twisters";
+import { LINES, type LineId } from "@/lib/voice";
 import { Confetti } from "./Confetti";
-import { HeroCat } from "./HeroCat";
 import { MicWave } from "./MicWave";
 import { MouthMirror } from "./MouthMirror";
+import { Oki } from "./Oki";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
 import { Share } from "./Share";
 import { tone, TwisterWords } from "./TwisterWords";
+
+// Пока человек решается, кот сам зазывает. После последней реплики больше не пристаёт.
+const INVITES: LineId[] = ["hello", "thirty", "bet", "stay"];
 
 type Phase = "intro" | "recording" | "analyzing" | "result";
 const MAX_SECONDS = 30;
@@ -50,6 +54,8 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
   const [landed, setLanded] = useState(false);
   const [camera, setCamera] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
+  const [invite, setInvite] = useState(0);
+  const [returned, setReturned] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -77,6 +83,26 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  useEffect(() => {
+    if (phase !== "intro" || invite >= INVITES.length - 1) return;
+    const id = setTimeout(() => {
+      if (document.hidden) return;
+      setReturned(false);
+      setInvite(invite + 1);
+    }, 9000);
+    return () => clearTimeout(id);
+  }, [phase, invite, returned]);
+
+  useEffect(() => {
+    let leftAt = 0;
+    const onVisible = () => {
+      if (document.hidden) leftAt = Date.now();
+      else if (leftAt && Date.now() - leftAt > 5000) setReturned(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
   async function start() {
     setError(null);
     setLive("");
@@ -84,6 +110,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     setSeconds(0);
     setLanded(false);
     setClip(null);
+    setReturned(false);
     setPhase("recording");
     try {
       if (mode === "azure") return show(await assessWithAzure(twister));
@@ -148,6 +175,35 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     return set;
   }, [live, twister]);
 
+  const line: LineId | undefined =
+    phase === "intro"
+      ? error
+        ? "deaf"
+        : returned
+          ? "back"
+          : challenge && invite === 0
+            ? "duel"
+            : INVITES[invite]
+      : phase === "result" && landed && result
+        ? result.score >= 72
+          ? "wow"
+          : result.score >= 50
+            ? "good"
+            : "retry"
+        : undefined;
+  const words = twister.words.length;
+  const speech = line
+    ? LINES[line]
+    : phase === "recording"
+      ? said.size === 0
+        ? "Ушки на макушке. Читай!"
+        : said.size >= words
+          ? "Есть, каждое слово! Жми «Готово»"
+          : said.size >= words / 2
+            ? "Ага, слышу! Ещё чуть-чуть"
+            : "Так-так, продолжай…"
+      : "Хм, дай подумать…";
+
   const recording = phase === "recording" || phase === "analyzing";
 
   return (
@@ -201,7 +257,15 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
             </>
           )}
         </div>
-        <HeroCat pose={landed && result ? poseFor(result.score) : "mic"} level={phase === "recording" ? micLevel : undefined} />
+        <Oki
+          text={speech}
+          line={line}
+          pose={error ? "shy" : landed && result ? poseFor(result.score) : "mic"}
+          level={micLevel}
+          listening={phase === "recording"}
+          heard={said.size}
+          silent={camera && !clip && phase !== "intro"}
+        />
         <div className="hill" aria-hidden />
       </section>
 

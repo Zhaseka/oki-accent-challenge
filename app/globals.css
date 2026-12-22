@@ -260,22 +260,24 @@ p {
 .hero-cat {
   position: absolute;
   z-index: 2;
-  left: 50%;
+  left: calc(50% - 92px);
   bottom: 78px;
   height: 214px;
   aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
   translate: -50% 0;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
   filter: drop-shadow(0 14px 14px rgba(40, 70, 20, 0.28));
 }
 
-.cat-body {
-  position: absolute;
-  inset: 0;
-  transform-origin: 50% 100%;
-  animation: breathe 3.4s ease-in-out infinite;
+.hero-cat:active {
+  cursor: grabbing;
 }
 
-.cat-body img {
+.hero-cat img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -285,21 +287,88 @@ p {
   opacity: 0;
 }
 
-.cat-body img.on {
+.hero-cat img.on {
   opacity: 1;
-  animation: cat-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-@keyframes cat-pop {
+.hero-cat.alive img {
+  opacity: 0;
+}
+
+/* Поле 12% вокруг кота: хвост и уши выходят за рамку рисунка. Числа те же, что в CatCanvas. */
+.hero-cat canvas {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  z-index: 3;
+  left: calc(50% - 4px);
+  bottom: 176px;
+  width: min(182px, calc(50% - 10px));
+}
+
+.bubble p {
+  padding: 13px 15px;
+  border-radius: 20px 20px 20px 5px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.32;
+  text-align: left;
+  box-shadow: 0 10px 24px -12px rgba(20, 50, 90, 0.5);
+  transform-origin: 0 100%;
+  animation: bubble-in 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+/* Буквы появляются под движение рта. Место под текст занято сразу, облачко не прыгает. */
+.bubble p span {
+  animation: letter 1ms calc(140ms + var(--i) * 38ms) both;
+}
+
+.bubble.listening p {
+  background: #fff3c9;
+}
+
+@keyframes bubble-in {
   from {
-    transform: translateY(18px) scale(0.86);
+    opacity: 0;
+    transform: scale(0.8);
   }
 }
 
-@keyframes breathe {
-  50% {
-    transform: scaleY(1.018);
+@keyframes letter {
+  from {
+    opacity: 0;
   }
+}
+
+.sound-toggle {
+  isolation: isolate;
+  position: absolute;
+  right: -8px;
+  bottom: -32px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.sound-toggle::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 10px -4px rgba(20, 50, 90, 0.5);
 }
 
 /* На результате над котом балл, звёзды и ранг: небу нужно больше места. */
@@ -1417,15 +1486,12 @@ p {
   animation: none;
 }
 
-.say p {
+.say .bubble {
   position: relative;
+  left: auto;
+  bottom: auto;
+  width: auto;
   margin-bottom: 34px;
-  padding: 12px 16px;
-  border-radius: 20px 20px 20px 6px;
-  background: #fff;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.35;
 }
 
 .say.big {
@@ -1438,11 +1504,15 @@ p {
   height: 210px;
 }
 
-.say.big p {
-  margin: 14px 0 6px;
+.say.big .bubble {
+  margin: 14px 0 12px;
+}
+
+.say.big .bubble p {
   border-radius: 24px;
   text-align: center;
   font-size: 19px;
+  transform-origin: 50% 100%;
 }
 
 .flow-card {
