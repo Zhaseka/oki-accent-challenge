@@ -106,8 +106,17 @@ p {
   grid-area: head;
 }
 
-.window {
+.window-wrap {
   grid-area: window;
+  position: relative;
+  margin-top: 46px;
+  display: flex;
+  flex-direction: column;
+}
+
+.window {
+  flex: 1;
+  position: relative;
   background: var(--paper);
   color: var(--ink);
   padding: clamp(1.25rem, 3.4vw, 3rem) clamp(1.25rem, 3.4vw, 3rem) clamp(1rem, 2vw, 1.6rem);
@@ -786,7 +795,200 @@ p {
   }
 }
 
+/* ---------- движение (скилл choreograph): окно ведёт, остальное идёт следом ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 18px)) rotate(var(--tilt, 0deg));
+  }
+}
+
+/* Окно въезжает первым и несёт кота и стикеры; заголовок и действие догоняют. */
+.window-wrap {
+  --rise: 28px;
+  --tilt: -1.5deg;
+  animation: rise 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-head {
+  animation: rise 520ms 110ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-side {
+  --rise: 10px;
+  animation: rise 520ms 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Стикеры «прилипают», когда окно уже встало: причина, потом следствие. */
+.sticker {
+  position: absolute;
+  z-index: 2;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 7px 12px;
+  box-shadow: 0 10px 18px -12px rgba(0, 0, 0, 0.7);
+  animation: stick 380ms 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sticker.s1 {
+  top: -14px;
+  left: 14px;
+  rotate: -5deg;
+}
+
+.sticker.s2 {
+  bottom: -14px;
+  right: 18px;
+  rotate: 4deg;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@keyframes stick {
+  from {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+
+/* Кот выглядывает из-за верхнего края окна. */
+.peek-cat {
+  position: absolute;
+  z-index: 0;
+  top: -58px;
+  right: 22px;
+  width: 92px;
+  transition: translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.window {
+  z-index: 1;
+}
+
+.phase-recording .peek-cat {
+  translate: 0 -10px;
+}
+
+.phase-result .peek-cat {
+  translate: 0 40px;
+}
+
+.cat-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.2s 2.5s infinite;
+}
+
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Живая волна микрофона. */
+.wave {
+  display: block;
+  width: 100%;
+  height: 46px;
+  color: var(--field);
+  margin-bottom: 6px;
+}
+
+/* Штамп слов на результате: волна с сокращающимися интервалами. */
+.phase-result .twister .w {
+  display: inline-block;
+  animation: stamp 420ms var(--d, 0ms) cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.45;
+    rotate: -4deg;
+  }
+}
+
+/* Низкий балл: окно вздрагивает в момент, когда счётчик доехал. */
+.window.shake {
+  animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-9px) rotate(-0.6deg);
+  }
+  40%,
+  80% {
+    transform: translateX(9px) rotate(0.6deg);
+  }
+}
+
+/* Вердикт и подбаллы появляются вместе с приземлением счётчика. */
+.score-head .verdict,
+.score-head .subs {
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.3s, translate 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.score-head.landed .verdict,
+.score-head.landed .subs {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.score-head.landed .subs {
+  transition-delay: 60ms;
+}
+
+/* Конфетти вылетает из окна на высоком балле. */
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: pop 1100ms var(--d) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes pop {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 160px)) rotate(var(--rot));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .score-head .verdict,
+  .score-head .subs {
+    opacity: 1;
+    translate: 0 0;
+  }
   *,
   *::before,
   *::after {
