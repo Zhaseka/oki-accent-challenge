@@ -141,12 +141,9 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
   return (
     <div className="mirror">
       <div className="mirror-head">
-        <div>
-          <div className="eyebrow">Камера-зеркало</div>
-          <h3>
-            Поставь рот для <span className="ipa">/{sound.ipa}/</span>
-          </h3>
-        </div>
+        <h3>
+          Поставь рот для <span className="ipa">/{sound.ipa}/</span>
+        </h3>
         <button className="icon-btn" onClick={onClose} aria-label="Закрыть зеркало">
           ✕
         </button>

@@ -4,22 +4,24 @@ import { ImageResponse } from "next/og";
 import { decodeChallenge } from "@/lib/challenge";
 import { catSvg, moodFor, verdictFor } from "@/lib/cat";
 import { SOUNDS } from "@/lib/sounds";
+import { getTwister } from "@/lib/twisters";
 
-// Карточка результата: 1200×630 для превью ссылки, f=story даёт 1080×1920 для Stories.
+// Карточка результата в стиле сайта: балл на красном поле и бумажное окно с той же фразой,
+// где отмечены слова со слабым звуком. 1200×630 для превью ссылки, f=story даёт 1080×1920 для Stories.
 
 const fontDir = join(process.cwd(), "assets/fonts");
 const fonts = Promise.all(
   (["latin", "cyrillic"] as const).flatMap((subset) =>
-    ([700, 800] as const).map(async (weight) => ({
-      name: "Manrope",
-      data: await readFile(join(fontDir, `manrope-${subset}-${weight}-normal.woff`)),
+    ([600, 800] as const).map(async (weight) => ({
+      name: "Onest",
+      data: await readFile(join(fontDir, `onest-${subset}-${weight}-normal.woff`)),
       weight,
       style: "normal" as const,
     })),
   ),
 );
 
-const C = { bg: "#fff6ea", ink: "#24190f", muted: "#7a6a58", orange: "#ff7a1a", good: "#1fae6b", mid: "#f2a516", bad: "#ff5a4f" };
+const C = { field: "#cc3a12", paper: "#f3eddf", ink: "#141210", soft: "#fff1ea", on: "#fff7ee", bad: "#b82d08", muted: "#8a8073" };
 
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
@@ -28,9 +30,30 @@ export async function GET(req: Request) {
   const score = data?.s ?? 0;
   const name = data?.n ?? "Друг";
   const weak = data?.w ? SOUNDS[data.w] : null;
-  const color = score >= 80 ? C.good : score >= 60 ? C.mid : C.bad;
+  const twister = getTwister(data?.t);
   const cat = `data:image/svg+xml;base64,${Buffer.from(catSvg(moodFor(score))).toString("base64")}`;
-  const s = story ? 1.55 : 1;
+  const who = name === "Друг" || name === "Oki" ? "Мой акцент" : `Акцент ${name}`;
+  const k = story ? 1.5 : 1;
+
+  const words = (
+    <div style={{ display: "flex", flexWrap: "wrap", fontSize: 46 * k, fontWeight: 800, lineHeight: 1.12, letterSpacing: -1.2 }}>
+      {twister.words.map((w, i) => {
+        const hit = weak && w.sounds.includes(weak.key);
+        return (
+          <span
+            key={i}
+            style={{
+              color: hit ? C.bad : C.ink,
+              marginRight: 14 * k,
+              borderBottom: hit ? `${5 * k}px solid ${C.bad}` : `${5 * k}px solid transparent`,
+            }}
+          >
+            {w.text}
+          </span>
+        );
+      })}
+    </div>
+  );
 
   return new ImageResponse(
     (
@@ -39,52 +62,62 @@ export async function GET(req: Request) {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          background: C.bg,
-          color: C.ink,
-          fontFamily: "Manrope",
-          padding: story ? "140px 90px" : "56px 72px",
+          flexDirection: story ? "column" : "row",
+          background: C.field,
+          color: C.on,
+          fontFamily: "Onest",
+          padding: story ? "110px 80px" : "52px 56px",
+          gap: story ? 60 : 48,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 16 * s, fontSize: 34 * s, fontWeight: 800 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cat} width={70 * s} height={64 * s} alt="" />
-          <span>oki</span>
-          <span style={{ fontSize: 24 * s, color: C.muted, fontWeight: 700 }}>Accent Challenge</span>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: story ? "100%" : 430 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 * k, fontSize: 30 * k, fontWeight: 800 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cat} width={52 * k} height={47 * k} alt="" />
+            <span>oki</span>
+            <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.soft, marginLeft: 6 }}>Accent Challenge</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", marginTop: story ? 80 : 0 }}>
+            <span style={{ fontSize: 28 * k, fontWeight: 600, color: C.soft }}>{who} в английском</span>
+            <div style={{ display: "flex", alignItems: "flex-end", lineHeight: 0.8, marginTop: 10 }}>
+              <span style={{ fontSize: 250 * k, fontWeight: 800, letterSpacing: -14 * k }}>{score}</span>
+              <span style={{ fontSize: 46 * k, fontWeight: 600, color: C.soft, marginLeft: 8, marginBottom: 22 * k }}>/100</span>
+            </div>
+            <span style={{ fontSize: 38 * k, fontWeight: 800, marginTop: 22 * k, letterSpacing: -0.8 }}>{verdictFor(score)}</span>
+          </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: story ? "column" : "row", alignItems: story ? "flex-start" : "center", gap: 48 * s }}>
-          <div style={{ display: "flex", alignItems: "flex-end", color, lineHeight: 1 }}>
-            <span style={{ fontSize: 240 * s, fontWeight: 800, letterSpacing: -8 }}>{score}</span>
-            <span style={{ fontSize: 64 * s, fontWeight: 800, color: C.muted, marginBottom: 28 * s }}>/100</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 * s, maxWidth: story ? 900 : 560 }}>
-            <span style={{ fontSize: 30 * s, color: C.muted, fontWeight: 700 }}>
-              {name === "Друг" || name === "Oki" ? "Мой акцент в английском" : `${name} · акцент в английском`}
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 26 * k }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              flex: 1,
+              background: C.paper,
+              color: C.ink,
+              padding: `${40 * k}px ${40 * k}px ${30 * k}px`,
+            }}
+          >
+            {words}
+            <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted }}>
+              {weak ? `Слабый звук: /${weak.ipa}/, как в «${weak.example}»` : "Прочитай вслух за 30 секунд"}
             </span>
-            <span style={{ fontSize: 52 * s, fontWeight: 800, lineHeight: 1.1 }}>{verdictFor(score)}</span>
-            {weak && (
-              <span style={{ fontSize: 28 * s, color: C.muted, fontWeight: 700 }}>
-                Слабый звук: /{weak.ipa}/ как в «{weak.example}»
-              </span>
-            )}
           </div>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignSelf: "flex-start",
-            background: C.ink,
-            color: "#fff",
-            borderRadius: 999,
-            padding: `${20 * s}px ${36 * s}px`,
-            fontSize: 34 * s,
-            fontWeight: 800,
-          }}
-        >
-          Побьёшь мой счёт? →
+          <div
+            style={{
+              display: "flex",
+              alignSelf: story ? "stretch" : "flex-end",
+              justifyContent: "center",
+              background: C.ink,
+              color: C.paper,
+              fontSize: 32 * k,
+              fontWeight: 800,
+              padding: `${20 * k}px ${40 * k}px`,
+            }}
+          >
+            Побьёшь мой счёт?
+          </div>
         </div>
       </div>
     ),

@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: PageProps<"/c/[d]">): Promise
   return {
     title,
     description,
-    openGraph: { title, description, images: [{ url: `/api/og?d=${d}`, width: 1200, height: 630 }] },
-    twitter: { card: "summary_large_image", title, description, images: [`/api/og?d=${d}`] },
+    openGraph: { title, description, images: [{ url: `/api/og?v=3&d=${d}`, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image", title, description, images: [`/api/og?v=3&d=${d}`] },
   };
 }
 
