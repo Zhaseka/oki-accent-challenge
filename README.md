@@ -2,7 +2,7 @@
 
 Growth-фича для [Oki](https://okilang.app): прочитай 5 английских фраз, получи средний балл за акцент и разбор по звукам, потренируй рот перед камерой и брось вызов другу.
 
-**Демо:** https://oki-accent-challenge.vercel.app · **Қазақша:** https://oki-accent-challenge.vercel.app/?lang=kk · **Репозиторий:** https://github.com/Zhaseka/oki-accent-challenge · **Видео:** около 45 с, 9:16 и 16:9 (исходник в [`video/`](video/))
+**Демо:** https://oki-accent-challenge.vercel.app · **Қазақша:** https://oki-accent-challenge.vercel.app/?lang=kk · **Репозиторий:** https://github.com/Zhaseka/oki-accent-challenge · **Видео:** около 50 с, 9:16 и 16:9 (исходник в [`video/`](video/))
 
 ## Коротко для сдачи
 
@@ -10,18 +10,18 @@ Accent Score Challenge превращает урок произношения в
 
 ## Лаунч-видео
 
-На русском: [вертикальный 9:16](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v4/oki-launch-9x16.mp4), [горизонтальный 16:9](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v4/oki-launch-16x9.mp4).
+На русском: [вертикальный 9:16](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v5/oki-launch-9x16.mp4), [горизонтальный 16:9](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v5/oki-launch-16x9.mp4).
 
-Қазақша: [вертикальный 9:16](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v4/oki-launch-kk-9x16.mp4), [горизонтальный 16:9](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v4/oki-launch-kk-16x9.mp4).
+Қазақша: [вертикальный 9:16](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v5/oki-launch-kk-9x16.mp4), [горизонтальный 16:9](https://github.com/Zhaseka/oki-accent-challenge/releases/download/video-v5/oki-launch-kk-16x9.mp4).
 
-Около 45 секунд, озвучка и музыка сделаны в ElevenLabs. История постановочная: Алия и Дана вымышлены, их фразы подставлены скриптом, а интерфейс и подсчёт баллов настоящие. Открывается двумя настоящими карточками: «У меня 50. У подруги 82». Дальше «Стрик 214 дней» перечёркивается, и появляется «а «three» до сих пор не выговариваю». Основная часть снята с боевого демо кадр за кадром: кот зовёт заниматься своим голосом, потом запись, балл, ошибки по словам, слабые звуки, подсказка камеры, ввод имени и вызов. Ролик снят, когда в раунде была одна фраза. Подруга получает ссылку, проходит ту же фразу и видит «Победа! ты 82, Алия 50». Затем тест уровня и план. Финал на той же фразе, что и на карточке: «Побьёшь мой счёт?». В казахской версии та же история: сайт снят на казахском, рассказчица и кот говорят по-казахски. Субтитры вшиты, звуки взяты из библиотеки Remotion. Как сняты кадры, написано в [`video/README.md`](video/README.md).
+Около 50 секунд, озвучка и музыка сделаны в ElevenLabs. История постановочная: Алия и Дана вымышлены, их фразы подставлены скриптом, перед камерой нарисованное лицо, а интерфейс, поиск губ и подсчёт баллов настоящие. Открывается двумя настоящими карточками: «У меня 50. У подруги 82». Дальше «Стрик 214 дней» перечёркивается, и появляется «а «three» до сих пор не выговариваю». Основная часть снята с боевого демо кадр за кадром: кот зовёт заниматься своим голосом, потом запись пяти фраз, средний балл, ошибки по словам и слабые звуки. Дальше тренировка /θ/ на камеру: вместо «three» вышло «free», 51 балл, вторая попытка даёт 85. Потом имя и вызов. Подруга получает ссылку, читает те же 5 фраз и видит «Победа! ты 82, Алия 50». Затем тест уровня и план. Финал на той же фразе, что и на карточке: «Побьёшь мой счёт?». В казахской версии та же история: сайт снят на казахском, рассказчица и кот говорят по-казахски. Субтитры вшиты, звуки взяты из библиотеки Remotion. Как сняты кадры, написано в [`video/README.md`](video/README.md).
 
 ### План поста
 
 Баллы в текстах взяты из ролика. Перед публикацией их нужно заменить на свои настоящие.
 
 - **TikTok и Reels:** «Стрик 214 дней, а акцент 50 из 100. Подруга с первой попытки набрала 82. Проверь свой на 5 фразах, ссылка в профиле. Напиши в комментах свой счёт».
-- **X:** «My English accent scored 50/100. My friend got 82 on the same tongue twister. We built this for Oki: read one line out loud, see which sounds give you away, send the link to a friend. No signup. oki-accent-challenge.vercel.app».
+- **X:** «My English accent scored 50/100. My friend got 82 on the same five tongue twisters. We built this for Oki: read five lines out loud, see which sounds give you away, send the link to a friend. No signup. oki-accent-challenge.vercel.app».
 - **Когда:** для X утро по восточному времени США (9–11 ET), для TikTok и Reels вечер по Алматы (19–21).
 - **Метрика:** сохранения не ниже 0,6% от просмотров и доля ссылок-вызовов, по которым друг дошёл до записи.
 

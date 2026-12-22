@@ -43,7 +43,7 @@ const { me: meName, friend: friendName } = rec.names;
 type Box = { x: number; y: number; width: number; height: number } | null;
 type Ev = { label: string; t: number; box: Box };
 type Zoom = { to: number; x: number; y: number };
-type Take = "me" | "friend" | "plan";
+type Take = "me" | "friend" | "plan" | "train";
 type Seg = { take: Take; from: number; start: number; end: number; rate: number; caption: string; zoom?: Zoom; sfx?: string[] };
 
 const len = (s: Seg) => Math.round(((s.end - s.start) / s.rate) * FPS);
@@ -52,6 +52,9 @@ const at = (take: Take, label: string) => rec.takes[take].events.find((e) => e.l
 const m = (label: string) => at("me", label);
 const f = (label: string) => at("friend", label);
 const p = (label: string) => at("plan", label);
+const q = (label: string) => at("train", label);
+// Баллы двух попыток в тренировке.
+const [try1, try2] = rec.train;
 
 // Сегменты записи по порядку. start/end — секунды исходника от событий записи, secs — длина в ролике под реплику.
 const cut = (take: Seg["take"], start: number, end: number, secs: number, caption: string, zoom?: Zoom): Omit<Seg, "from"> => ({
@@ -64,15 +67,20 @@ const cut = (take: Seg["take"], start: number, end: number, secs: number, captio
 });
 const raw = [
   cut("me", 0, m("record-tap") - 0.15, L(3.55, 4.05), L("Кот Оки зовёт заниматься", "Оки мысық сабаққа шақырады")),
-  cut("me", m("record-tap") - 0.15, m("result"), L(3.1, 3.3), L("Читаю вслух, а кот слушает", "Мен оқимын, мысық тыңдайды"), { to: 1.14, x: 195, y: 360 }),
-  cut("me", m("result"), m("scroll-sounds"), 2.8, L(`${me} из 100. Акцент слышно`, `100-ден ${me}. Акцент естіледі`), { to: 1.12, x: 195, y: 220 }),
-  cut("me", m("scroll-sounds"), m("sound-row") + 0.2, 2.15, L("И видно, на каком звуке", "Қай дыбыста екені де көрінеді")),
-  cut("me", m("sound-row") + 0.2, m("scroll-share"), 3.15, L("Камера показывает, как поставить рот", "Камера ауызды қалай қоюды көрсетеді")),
+  cut("me", m("record-tap") - 0.15, m("fast"), L(2.9, 3.2), L("Читаю вслух, а кот слушает", "Мен оқимын, мысық тыңдайды"), { to: 1.14, x: 195, y: 360 }),
+  cut("me", m("fast"), m("result"), 2, L("Всего 5 фраз", "Барлығы 5 фраза"), { to: 1.14, x: 195, y: 420 }),
+  cut("me", m("result"), m("scroll-mean"), 1.9, L(`В среднем ${me} из 100`, `Орташа ұпай: 100-ден ${me}`), { to: 1.12, x: 195, y: 220 }),
+  cut("me", m("scroll-mean"), m("scroll-sounds"), 1.4, L("Каждая ошибка на виду", "Әр қате көрініп тұр")),
+  cut("me", m("scroll-sounds"), m("scroll-share"), 1.6, L("И понятно, какой звук подводит", "Қай дыбыс қиын екені де белгілі")),
+  cut("train", q("try1-tap") - 0.35, q("verdict1"), 1.9, L("Тренирую его на камеру", "Оны камерамен жаттығамын"), { to: 1.6, x: 330, y: 250 }),
+  cut("train", q("verdict1"), q("back"), 1.6, L("Вместо three вышло free", "three орнына free шықты")),
+  cut("train", q("back") + 0.4, q("verdict2"), 1.6, L("Пробую ещё раз", "Тағы бір рет"), { to: 1.6, x: 330, y: 200 }),
+  cut("train", q("verdict2"), q("end") - 0.3, 1.9, L(`Было ${try1}, стало ${try2}`, `${try1} еді, ${try2} болды`)),
   cut("me", m("scroll-share"), m("end"), 3.2, L("Кидаю вызов подруге", "Құрбымды сынға шақырамын")),
 ];
 const rawFriend = [
-  cut("friend", 0.4, f("speak"), 1.6, L("И проходит прямо в браузере", "Бірден браузерде оқиды")),
-  cut("friend", f("speak"), f("result"), 2, L("Читает ту же фразу", "Дәл сол фразаны оқиды"), { to: 1.14, x: 195, y: 360 }),
+  cut("friend", 0.4, f("fast") + 0.1, 1.3, L("И проходит прямо в браузере", "Бірден браузерде оқиды")),
+  cut("friend", f("fast") + 0.1, f("result"), 2.3, L("Те же 5 фраз", "Дәл сол 5 фраза"), { to: 1.14, x: 195, y: 420 }),
   cut("friend", f("result"), f("end"), L(5.7, 6.1), L(`${friend}. Ладно, реванш`, `${friend}. Жарайды, қайта жарысамыз`), { to: 1.08, x: 195, y: 260 }),
 ];
 const rawPlan = [
@@ -102,17 +110,17 @@ const planEnd = planSegs.at(-1)!.from + len(planSegs.at(-1)!);
 const CTA = { from: planEnd, dur: 96 };
 export const TOTAL = CTA.from + CTA.dur;
 
-const MIRROR_SEG = meSegs[4];
+const [HELLO, READ, FIVE, SCORE, MEAN, SOUNDS, TRY1, BAD, , GOOD, DARE] = meSegs;
 
 // Озвучка ElevenLabs: рассказчица Marusya G и голос кота с сайта. Кадр начала и длина реплики в кадрах.
 const VO: { file: string; from: number; dur: number }[] = [
   { file: "1-hook", from: T.hook + 2, dur: L(131, 143) },
   { file: "2-streak", from: T.tension + 4, dur: L(132, 136) },
-  { file: "cat-hello", from: meSegs[0].from + 2, dur: L(103, 118) },
-  { file: "3-read", from: meSegs[1].from + 3, dur: L(86, 94) },
-  { file: "4-score", from: meSegs[2].from, dur: L(147, 128) },
-  { file: "5-mirror", from: MIRROR_SEG.from + 2, dur: L(92, 90) },
-  { file: "6-dare", from: meSegs[5].from, dur: L(96, 67) },
+  { file: "cat-hello", from: HELLO.from + 2, dur: L(103, 118) },
+  { file: "3-read", from: READ.from + 3, dur: L(86, 94) },
+  { file: "4-score", from: SCORE.from, dur: L(147, 128) },
+  { file: "5-mirror", from: TRY1.from + 4, dur: L(92, 90) },
+  { file: "6-dare", from: DARE.from, dur: L(96, 67) },
   { file: "7-friend", from: CHAT.from + 4, dur: L(96, 78) },
   { file: "cat-wow", from: friendSegs[2].from + 4, dur: L(66, 64) },
   { file: "8-rematch", from: friendSegs[2].from + 70, dur: L(99, 107) },
@@ -262,52 +270,6 @@ function Tap({ box }: { box: NonNullable<Box> }) {
         }}
       />
     </>
-  );
-}
-
-function MirrorCallout() {
-  const frame = useCurrentFrame();
-  const { phoneW } = useLayout();
-  const u = phoneW / 100;
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: C.paper,
-        borderRadius: `${8 * u}px ${8 * u}px 0 0`,
-        padding: `${6 * u}px ${6 * u}px ${9 * u}px`,
-        translate: `0 ${interpolate(frame, [0, 10], [105, 0], { ...clamp, easing: ease })}%`,
-        fontFamily,
-        color: C.ink,
-        display: "flex",
-        flexDirection: "column",
-        gap: 3 * u,
-      }}
-    >
-      <div style={{ fontSize: 6.4 * u, fontWeight: 800, letterSpacing: "-0.02em" }}>{rec.mirror.title}</div>
-      <div style={{ display: "flex", gap: 3 * u, alignItems: "center" }}>
-        {/* Камеры в headless нет: место видео занимает кот, а не чужое лицо. */}
-        <div style={{ position: "relative", flex: 1.3, aspectRatio: "4 / 3", background: C.sky, borderRadius: 4.5 * u, overflow: "hidden" }}>
-          <Img src={staticFile("cat-mic.png")} style={{ position: "absolute", left: "14%", top: "7%", width: "72%" }} />
-          <span style={{ position: "absolute", left: 3 * u, bottom: 2 * u, color: "#fff", fontSize: 3.6 * u, fontWeight: 800 }}>{L("Ты", "Сен")}</span>
-        </div>
-        <Img src={staticFile(`${SHOTS}/mirror-target.png`)} style={{ flex: 1, width: 0, minWidth: 0, borderRadius: 4.5 * u }} />
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: `${1 * u}px ${4 * u}px`, fontSize: 3.6 * u, fontWeight: 600 }}>
-        {rec.mirror.rules.map((r, i) => {
-          const ok = frame > 18 + i * 8;
-          return (
-            <span key={r} style={{ color: ok ? C.good : C.muted }}>
-              {ok ? "✓" : "○"} {r}
-            </span>
-          );
-        })}
-      </div>
-      <div style={{ fontSize: 4 * u, lineHeight: 1.4, fontWeight: 600 }}>{rec.mirror.tip}</div>
-    </div>
   );
 }
 
@@ -498,7 +460,7 @@ function CtaScene() {
             >
               {rec.url}
             </div>
-            <div style={{ color: "#fff", fontSize: vertical ? 42 : 38, fontWeight: 600 }}>{L("30 секунд. Без регистрации", "30 секунд. Тіркелусіз")}</div>
+            <div style={{ color: "#fff", fontSize: vertical ? 42 : 38, fontWeight: 600 }}>{L("5 фраз. Без регистрации", "5 фраза. Тіркелусіз")}</div>
           </div>
         </div>
         <CatIn pose="mic" at={6} style={vertical ? { left: 190, bottom: 110, height: 960 } : { right: 130, bottom: 60, height: 860 }} />
@@ -515,16 +477,29 @@ const Sfx = ({ at, name, volume = 0.6 }: { at: number; name: string; volume?: nu
   </Sequence>
 );
 
+// Ролик длиннее трека (47 с), поэтому на 15-й секунде музыка возвращается на 4 такта назад. Стык подобран по совпадению волны.
+const LOOP = { at: 15 * FPS, back: 7.5 * FPS, fade: 3 };
+function Music() {
+  const loud = (f: number) => interpolate(f, [0, 6, TOTAL - 45, TOTAL], [0, 1, 1, 0], clamp) * (voiceAt(f) ? 0.16 : 0.5);
+  return (
+    <>
+      <Sequence durationInFrames={LOOP.at + LOOP.fade} layout="none" name="музыка">
+        <Audio src={staticFile("vo/music.mp3")} volume={(f) => loud(f) * interpolate(f, [LOOP.at, LOOP.at + LOOP.fade], [1, 0], clamp)} />
+      </Sequence>
+      <Sequence from={LOOP.at} layout="none" name="музыка, продолжение">
+        <Audio src={staticFile("vo/music.mp3")} trimBefore={LOOP.at - LOOP.back} volume={(f) => loud(f + LOOP.at) * interpolate(f, [0, LOOP.fade], [0, 1], clamp)} />
+      </Sequence>
+    </>
+  );
+}
+
 /* ---------- Сборка ---------- */
 
 export const Launch = () => {
   const allSegs = [...meSegs, ...friendSegs, ...planSegs];
   return (
     <AbsoluteFill style={{ background: C.orange, fontFamily }}>
-      <Audio
-        src={staticFile("vo/music.mp3")}
-        volume={(f) => interpolate(f, [0, 6, TOTAL - 45, TOTAL], [0, 1, 1, 0], clamp) * (voiceAt(f) ? 0.16 : 0.5)}
-      />
+      <Music />
       {VO.map((v) => (
         <Sequence key={v.file} from={v.from} durationInFrames={v.dur + 6} layout="none" name={`голос ${v.file}`}>
           <Audio src={staticFile(`${VOICE}/${v.file}.mp3`)} volume={1} />
@@ -548,7 +523,6 @@ export const Launch = () => {
           <AbsoluteFill style={{ background: C.orange }}>
             <Phone zoom={s.zoom} segLen={len(s)}>
               <ScreenFrames take={s.take} start={s.start} rate={s.rate} />
-              {s === MIRROR_SEG && <MirrorCallout />}
               {taps
                 .filter((t) => t.frame >= s.from && t.frame < s.from + len(s))
                 .map((t, j) => (
@@ -565,8 +539,13 @@ export const Launch = () => {
       {taps.map((t, i) => (
         <Sfx key={i} at={t.frame} name="mouse-click" volume={0.7} />
       ))}
-      <Sfx at={meSegs[2].from + 6} name="ding" volume={0.35} />
-      <Sfx at={MIRROR_SEG.from} name="switch" volume={0.5} />
+      <Sfx at={FIVE.from} name="whoosh" volume={0.4} />
+      <Sfx at={SCORE.from + 6} name="ding" volume={0.35} />
+      <Sfx at={MEAN.from} name="switch" volume={0.4} />
+      <Sfx at={SOUNDS.from} name="switch" volume={0.4} />
+      <Sfx at={TRY1.from} name="whip" volume={0.35} />
+      <Sfx at={BAD.from} name="record-scratch" volume={0.3} />
+      <Sfx at={GOOD.from + 3} name="ding" volume={0.45} />
 
       <Sequence from={CHAT.from} durationInFrames={CHAT.dur} name="Ссылка подруге">
         <ChatScene />
