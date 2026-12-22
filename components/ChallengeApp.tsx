@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   assessWithAzure,
   azureAvailable,
@@ -14,17 +14,18 @@ import {
   type BrowserSession,
   type Source,
 } from "@/lib/assess";
-import { encodeChallenge, type ChallengeData } from "@/lib/challenge";
+import type { ChallengeData } from "@/lib/challenge";
 import { poseFor, verdictFor } from "@/lib/rank";
-import { SOUNDS, type Sound } from "@/lib/sounds";
-import { nativeLikeness, pronunciationBand } from "@/lib/ielts";
-import { LAST, store } from "@/lib/store";
+import type { Sound } from "@/lib/sounds";
+import { LEVEL_TEXT, levelFor, nativeLikeness } from "@/lib/level";
 import { getTwister, GROUPS, nextTwister, normalizeWord, twistersIn, twisterText, type Twister } from "@/lib/twisters";
 import { Confetti } from "./Confetti";
 import { HeroCat } from "./HeroCat";
 import { MicWave } from "./MicWave";
 import { MouthMirror } from "./MouthMirror";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
+import { Share } from "./Share";
+import { tone, TwisterWords } from "./TwisterWords";
 
 type Phase = "intro" | "recording" | "analyzing" | "result";
 const MAX_SECONDS = 30;
@@ -34,8 +35,6 @@ const SOURCE_LABEL: Record<Source, string> = {
   browser: "Оценка по словам: распознавание речи в браузере",
   demo: "Демо-режим: браузер не распознаёт речь, результат примерный",
 };
-
-const tone = (x: number) => (x >= 80 ? "good" : x >= 60 ? "mid" : "bad");
 
 export function ChallengeApp({ challenge }: { challenge: ChallengeData | null }) {
   const [phase, setPhase] = useState<Phase>("intro");
@@ -121,7 +120,6 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
   function show(r: Assessment) {
     setResult(r);
     setPhase("result");
-    if (r.source !== "demo") store.set(LAST, JSON.stringify({ score: r.score, weak: worstSounds(r).map((x) => x.key) }));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -237,7 +235,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
           <SelfieCam
             phase={phase === "intro" ? "preview" : phase === "result" ? "stamp" : "rec"}
             caption={twisterText(twister)}
-            stamp={result ? { big: String(result.score), small: verdictFor(result.score), pose: poseFor(result.score) } : null}
+            stamp={result ? { big: String(result.score), small: `${levelFor(result.score)} · ${verdictFor(result.score)}`, pose: poseFor(result.score) } : null}
             onClip={setClip}
           />
         )}
@@ -266,7 +264,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         )}
         {phase === "intro" && !challenge && (
           <Link className="to-plan" href="/plan">
-            Узнать свой балл IELTS Speaking →
+            Узнать свой уровень: тест за минуту →
           </Link>
         )}
         {phase === "recording" && mode === "browser" && (
@@ -278,43 +276,20 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         {phase === "recording" && mode === "demo" && <p className="hint">Демо-режим: результат через пару секунд</p>}
       </section>
 
-      {phase === "result" && result && clip && <ClipCard clip={clip} text={`Мой акцент в английском: ${result.score}/100. Побьёшь?`} />}
-      {phase === "result" && result && <Ielts result={result} />}
-      {phase === "result" && result && <After result={result} twister={twister} onRetry={retry} />}
+      {phase === "result" && result && clip && <ClipCard clip={clip} text={`Мой английский звучит на ${levelFor(result.score)}. Побьёшь?`} />}
+      {phase === "result" && result && <Share score={result.score} twisterId={twister.id} weakKey={worstSounds(result)[0]?.key} />}
+      {phase === "result" && result && <LevelCard result={result} />}
+      {phase === "result" && result && <Sounds result={result} />}
+      {phase === "result" && (
+        <section className="block again">
+          <button className="btn3d ghost" onClick={retry}>
+            Попробовать ещё раз
+          </button>
+        </section>
+      )}
 
       <footer className="foot">{mode ? SOURCE_LABEL[result?.source ?? mode] : " "}</footer>
     </main>
-  );
-}
-
-/* ---------- Фраза в окне: одна и та же во всех состояниях ---------- */
-
-function TwisterWords({ twister, said, result }: { twister: Twister; said?: Set<number>; result: Assessment | null }) {
-  return (
-    <p className="twister" lang="en">
-      {twister.words.map((w, i) => {
-        const r = result?.words[i];
-        const cls = r ? `w ${tone(r.accuracy)}${r.error === "Omission" ? " omit" : ""}` : said?.has(i) ? "w said" : "w";
-        return (
-          <Fragment key={i}>
-            <span
-              className={cls}
-              // Штамп по словам: интервалы сокращаются к концу фразы, поэтому группа читается волной, а не очередью.
-              style={
-                r
-                  ? ({
-                      "--d": `${Math.round(120 * Math.sqrt(i) * 1.6)}ms`,
-                    } as React.CSSProperties)
-                  : undefined
-              }
-            >
-              {w.text}
-              {r && <sup>{r.error === "Omission" ? "—" : r.accuracy}</sup>}
-            </span>{" "}
-          </Fragment>
-        );
-      })}
-    </p>
   );
 }
 
@@ -363,7 +338,9 @@ function ScoreHead({ result, challenge, onLanded }: { result: Assessment; challe
           </span>
         ))}
       </div>
-      <h1 className="verdict">{verdictFor(result.score)}</h1>
+      <h1 className="verdict">
+        {levelFor(result.score)} · {verdictFor(result.score)}
+      </h1>
       <dl className="subs">
         <div>
           <dt>Точность</dt>
@@ -382,188 +359,61 @@ function ScoreHead({ result, challenge, onLanded }: { result: Assessment; challe
   );
 }
 
-/* ---------- Тот же результат в шкале IELTS и мостик к плану ---------- */
+/* ---------- Уровень произношения и мостик к тесту и плану ---------- */
 
-function Ielts({ result }: { result: Assessment }) {
-  const band = pronunciationBand(result.score);
-  const native = nativeLikeness(result.accuracy, result.fluency);
+function LevelCard({ result }: { result: Assessment }) {
+  const level = levelFor(result.score);
   return (
-    <section className="block ielts">
-      <div className="ielts-nums">
+    <section className="block level">
+      <div className="level-nums">
         <div>
-          <b>{band.toFixed(1)}</b>
-          <span>IELTS, произношение</span>
+          <b>{level}</b>
+          <span>уровень произношения</span>
         </div>
         <div>
-          <b>{native}%</b>
+          <b>{nativeLikeness(result)}%</b>
           <span>похоже на носителя</span>
         </div>
       </div>
       <p className="context">
-        Это ориентир по одной фразе. Ответь на настоящий вопрос из Part 1, и Оки оценит всю речь и составит план{band < 7 ? " до 7.0" : ""}.
+        {LEVEL_TEXT[level].text}. Это оценка по одной фразе: прочитай три, и Оки точнее определит уровень и составит план.
       </p>
       <Link className="btn3d big" href="/plan">
-        Получить свой план
+        Пройти тест и получить план
       </Link>
     </section>
   );
 }
 
-/* ---------- После результата: звуки, зеркало, вызов ---------- */
+/* ---------- Слабые звуки и зеркало ---------- */
 
-function After({ result, twister, onRetry }: { result: Assessment; twister: Twister; onRetry: () => void }) {
+function Sounds({ result }: { result: Assessment }) {
   const weak = worstSounds(result);
   const [practice, setPractice] = useState<Sound | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2800);
-    return () => clearTimeout(id);
-  }, [toast]);
-
+  if (!weak.length) return null;
   return (
-    <>
-      {weak.length > 0 && (
-        <section className="block sounds">
-          <h2>Звуки, которые выдают акцент</h2>
-          <ul>
-            {weak.map((s) => {
-              const sc = result.sounds.find((x) => x.key === s.key)!.score;
-              const on = practice?.key === s.key;
-              return (
-                <li key={s.key}>
-                  <button className={on ? "sound on" : "sound"} aria-expanded={on} onClick={() => setPractice(on ? null : s)}>
-                    <span className="ipa">/{s.ipa}/</span>
-                    <span className="sound-name">
-                      {s.title}
-                      <small>как в «{s.example}»</small>
-                    </span>
-                    <span className={`sound-score ${tone(sc)}`}>{sc}</span>
-                    <span className="sound-go">{on ? "Свернуть" : "Тренировать"}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {practice && <MouthMirror sound={practice} onClose={() => setPractice(null)} />}
-        </section>
-      )}
-
-      <Share result={result} twister={twister} weakKey={weak[0]?.key} setToast={setToast} />
-
-      <section className="block again">
-        <button className="btn3d ghost" onClick={onRetry}>
-          Попробовать ещё раз
-        </button>
-        <button
-          className="btn3d ghost"
-          onClick={() => setToast(`В приложении здесь откроется урок по /${(weak[0] ?? SOUNDS.th).ipa}/. Deep link в Oki пока замокан`)}
-        >
-          Урок в Oki
-        </button>
-      </section>
-
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Share({
-  result,
-  twister,
-  weakKey,
-  setToast,
-}: {
-  result: Assessment;
-  twister: Twister;
-  weakKey?: Sound["key"];
-  setToast: (s: string) => void;
-}) {
-  // Share рендерится только на клиенте (после записи), поэтому localStorage и location доступны сразу.
-  const [name, setName] = useState(() => store.get("oki-name"));
-  const code = encodeChallenge({
-    n: name || "Друг",
-    s: result.score,
-    t: twister.id,
-    w: weakKey,
-  });
-  // Превью карточки обновляем с паузой, а не на каждую букву имени.
-  const [previewCode, setPreviewCode] = useState(code);
-  useEffect(() => {
-    const id = setTimeout(() => setPreviewCode(code), 450);
-    return () => clearTimeout(id);
-  }, [code]);
-  const url = `${location.origin}/c/${code}`;
-  const text = `Мой акцент в английском: ${result.score}/100. Побьёшь?`;
-
-  async function challengeFriend() {
-    store.set("oki-name", name);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Oki Accent Challenge", text, url });
-        return;
-      } catch (e) {
-        if ((e as Error).name === "AbortError") return;
-      }
-    }
-    await copy();
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`${text} ${url}`);
-      setToast("Ссылка скопирована. Отправь другу");
-    } catch {
-      setToast(url);
-    }
-  }
-
-  return (
-    <section className="block share">
-      <h2>Брось вызов другу</h2>
-      <p className="context">Друг откроет ссылку, прочитает ту же фразу и увидит, кто из вас звучит чище.</p>
-      {/* eslint-disable-next-line @next/next/no-img-element -- динамическая PNG-карточка, оптимизация не нужна */}
-      <img
-        className="share-card"
-        src={`/api/og?v=5&d=${previewCode}`}
-        alt={`Карточка результата: ${result.score} из 100`}
-        width={1200}
-        height={630}
-      />
-      <label className="name">
-        Имя на карточке
-        <input
-          value={name}
-          maxLength={18}
-          placeholder="Например, Айгерим"
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => store.set("oki-name", name)}
-        />
-      </label>
-      <div className="action">
-        <button className="btn3d big" onClick={challengeFriend}>
-          Бросить вызов
-        </button>
-      </div>
-      <nav className="share-links" aria-label="Другие способы поделиться">
-        <a href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-          Telegram
-        </a>
-        <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
-          WhatsApp
-        </a>
-        <a href={`/api/og?v=5&d=${code}&f=story`} download="oki-accent.png">
-          Картинка для Stories
-        </a>
-        <button className="link" onClick={copy}>
-          Скопировать ссылку
-        </button>
-      </nav>
+    <section className="block sounds">
+      <h2>Звуки, которые выдают акцент</h2>
+      <ul>
+        {weak.map((s) => {
+          const sc = result.sounds.find((x) => x.key === s.key)!.score;
+          const on = practice?.key === s.key;
+          return (
+            <li key={s.key}>
+              <button className={on ? "sound on" : "sound"} aria-expanded={on} onClick={() => setPractice(on ? null : s)}>
+                <span className="ipa">/{s.ipa}/</span>
+                <span className="sound-name">
+                  {s.title}
+                  <small>как в «{s.example}»</small>
+                </span>
+                <span className={`sound-score ${tone(sc)}`}>{sc}</span>
+                <span className="sound-go">{on ? "Свернуть" : "Тренировать"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {practice && <MouthMirror sound={practice} onClose={() => setPractice(null)} />}
     </section>
   );
 }

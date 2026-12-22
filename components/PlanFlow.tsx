@@ -2,52 +2,54 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { browserSpeechAvailable, startBrowserRecognition, type BrowserSession } from "@/lib/assess";
 import {
-  assessAnswer,
-  CRITERIA,
-  DEMO_ANSWER,
-  MAX_ANSWER_SECONDS,
-  MIN_SECONDS,
-  QUESTIONS,
-  type CriterionKey,
-  type SpeakingResult,
-} from "@/lib/ielts";
-import { buildPlan, dateRu, MINUTES, PRICES, PURPOSES, TARGETS, type Purpose } from "@/lib/plan";
-import type { Pose } from "@/lib/rank";
-import { SOUNDS, type SoundKey } from "@/lib/sounds";
-import { LAST, readJson, store, type LastChallenge } from "@/lib/store";
+  assessWithAzure,
+  azureAvailable,
+  browserSpeechAvailable,
+  demoAssessment,
+  scoreTranscript,
+  startBrowserRecognition,
+  type Assessment,
+  type BrowserSession,
+  type Source,
+} from "@/lib/assess";
+import { combine, LEVEL_TEXT, LEVELS, type Level, type TestResult } from "@/lib/level";
+import { buildPlan, dateRu, MINUTES, PRICES, PURPOSES, targetsFor, type Purpose } from "@/lib/plan";
+import { poseFor, type Pose } from "@/lib/rank";
+import { SOUNDS } from "@/lib/sounds";
+import { readJson, store } from "@/lib/store";
+import { normalizeWord, TEST, twisterText } from "@/lib/twisters";
 import { HeroCat } from "./HeroCat";
 import { MicWave } from "./MicWave";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
+import { Share } from "./Share";
+import { TwisterWords } from "./TwisterWords";
 
-const STEPS = ["hello", "ask", "score", "why", "target", "time", "build", "plan", "signup", "pay", "done"] as const;
+const STEPS = ["hello", "test", "level", "why", "target", "time", "build", "plan", "signup", "pay", "done"] as const;
 type Step = (typeof STEPS)[number];
-// stamp — ответ уже оценён, камера дописывает плашку с баллом в конец ролика.
-type Rec = "idle" | "rec" | "think" | "stamp";
+// next — фраза оценена, ждём следующую. stamp — камера дописывает плашку с уровнем в конец ролика.
+type Rec = "idle" | "rec" | "think" | "next" | "stamp";
 
-const SAVED = "oki-plan";
-type Saved = { result: SpeakingResult; weak: SoundKey[]; purpose: Purpose; target: number; minutes: number; at: number; name: string };
-
-const bandPose = (b: number): Pose => (b >= 7 ? "joy" : b >= 5 ? "mic" : "shy");
+const MAX_SECONDS = 20;
+const SAVED = "oki-plan-v2";
+type Saved = { result: TestResult; purpose: Purpose; target: Level; minutes: number; at: number };
 
 export function PlanFlow() {
   const [step, setStep] = useState<Step>("hello");
-  const [demo, setDemo] = useState<boolean | null>(null);
-  const [last, setLast] = useState<LastChallenge | null>(null);
+  const [mode, setMode] = useState<Source | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
 
-  const [qi, setQi] = useState(0);
+  const [items, setItems] = useState<{ id: string; a: Assessment }[]>([]);
   const [rec, setRec] = useState<Rec>("idle");
   const [live, setLive] = useState("");
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
-  const [result, setResult] = useState<SpeakingResult | null>(null);
+  const [result, setResult] = useState<TestResult | null>(null);
 
   const [purpose, setPurpose] = useState<Purpose | null>(null);
-  const [target, setTarget] = useState<number | null>(null);
+  const [target, setTarget] = useState<Level | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   const [name, setName] = useState("");
@@ -55,18 +57,19 @@ export function PlanFlow() {
 
   const session = useRef<BrowserSession | null>(null);
   const micLevel = useRef(0);
-  // Когда появлялись новые слова: по этим отметкам считаются длина ответа и паузы.
-  const marks = useRef<number[]>([]);
-  const heard = useRef("");
   const fallback = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Пока показываем разбор, на экране остаётся только что прочитанная фраза.
+  const shown = rec === "next" || rec === "stamp" ? items.length - 1 : items.length;
+  const phrase = TEST[Math.min(shown, TEST.length - 1)];
 
   useEffect(() => {
     (async () => {
-      setDemo(new URLSearchParams(location.search).has("demo") || !browserSpeechAvailable());
-      setLast(readJson<LastChallenge>(LAST));
       setSaved(readJson<Saved>(SAVED));
       setName(store.get("oki-name"));
-      setQi(Math.floor(Math.random() * QUESTIONS.length));
+      if (new URLSearchParams(location.search).has("demo")) return setMode("demo");
+      if (await azureAvailable()) return setMode("azure");
+      setMode(browserSpeechAvailable() ? "browser" : "demo");
     })();
     return () => void session.current?.stop().catch(() => {});
   }, []);
@@ -77,77 +80,90 @@ export function PlanFlow() {
     const id = setInterval(() => {
       const s = Math.floor((Date.now() - started) / 1000);
       setSeconds(s);
-      if (demo) setLive(DEMO_ANSWER.split(" ").slice(0, s * 6).join(" "));
-      if (s >= (demo ? 9 : MAX_ANSWER_SECONDS)) void finish();
+      if (s >= MAX_SECONDS && mode === "browser") void finish();
     }, 250);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec]);
 
+  const said = useMemo(() => {
+    const heard = new Set(live.split(/\s+/).map(normalizeWord));
+    return new Set(phrase.words.flatMap((w, i) => (heard.has(normalizeWord(w.text)) ? [i] : [])));
+  }, [live, phrase]);
+
   const plan = useMemo(
-    () => (result && purpose && target && minutes && startedAt ? buildPlan(result, last?.weak ?? [], purpose, target, minutes, new Date(startedAt)) : null),
-    [result, last, purpose, target, minutes, startedAt],
+    () => (result && purpose && target && minutes && startedAt ? buildPlan(result, purpose, target, minutes, new Date(startedAt)) : null),
+    [result, purpose, target, minutes, startedAt],
   );
+  // Другу отправляем фразу, которая получилась лучше всего.
+  const best = result && [...result.phrases].sort((a, b) => b.score - a.score)[0];
 
   function go(next: Step) {
     setStep(next);
     window.scrollTo({ top: 0 });
   }
 
-  function start() {
+  function restart() {
+    setItems([]);
+    setClip(null);
+    setResult(null);
+    setError(null);
+    setRec("idle");
+    go("test");
+  }
+
+  async function start() {
     setError(null);
     setLive("");
     setSeconds(0);
-    setResult(null);
-    setClip(null);
-    marks.current = [];
-    heard.current = "";
+    setRec("rec");
+    const now = TEST[items.length];
     try {
-      if (!demo)
-        session.current = startBrowserRecognition((text) => {
-          if (text.trim() !== heard.current.trim()) marks.current.push(performance.now());
-          heard.current = text;
-          setLive(text);
-        });
-      setRec("rec");
-    } catch {
-      setError("Этот браузер не умеет распознавать речь. Открой страницу в Chrome или Safari.");
+      if (mode === "browser") session.current = startBrowserRecognition(setLive);
+      else if (mode === "azure") done(now.id, await assessWithAzure(now));
+      else {
+        await new Promise((r) => setTimeout(r, 2200));
+        done(now.id, demoAssessment(now));
+      }
+    } catch (e) {
+      fail(e);
     }
   }
 
   async function finish() {
-    if (rec !== "rec") return;
+    const s = session.current;
+    if (!s) return;
+    session.current = null;
     setRec("think");
     try {
-      let r: SpeakingResult;
-      if (demo) {
-        await new Promise((x) => setTimeout(x, 900));
-        r = assessAnswer({ transcript: DEMO_ANSWER, confidence: 0.86, seconds: 28, longestPause: 1.8 }, null, true);
-      } else {
-        const h = await session.current!.stop();
-        session.current = null;
-        const m = marks.current;
-        const gaps = m.slice(1).map((t, i) => (t - m[i]) / 1000);
-        // Слово звучит чуть раньше, чем появляется на экране, поэтому к длине ответа добавляем полсекунды.
-        const spoken = m.length ? (m[m.length - 1] - m[0]) / 1000 + 0.5 : 0;
-        r = assessAnswer({ transcript: h.transcript, confidence: h.confidence, seconds: spoken, longestPause: Math.max(0, ...gaps) }, last?.score ?? null);
-      }
-      setResult(r);
-      if (camera) {
-        setRec("stamp");
-        // Если камера не ответила, результат всё равно показываем.
-        fallback.current = setTimeout(reveal, 3400);
-      } else reveal();
+      const heard = await s.stop();
+      done(phrase.id, scoreTranscript(phrase, heard));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Что-то пошло не так. Попробуй ещё раз.");
-      setRec("idle");
+      fail(e);
     }
+  }
+
+  function fail(e: unknown) {
+    setError(e instanceof Error ? e.message : "Что-то пошло не так. Попробуй ещё раз.");
+    setRec("idle");
+  }
+
+  function done(id: string, a: Assessment) {
+    const all = [...items, { id, a }];
+    setItems(all);
+    if (all.length < TEST.length) return setRec("next");
+    setResult(combine(all));
+    if (camera) {
+      setRec("stamp");
+      // Если камера не ответила, результат всё равно показываем.
+      fallback.current = setTimeout(reveal, 3400);
+    } else reveal();
   }
 
   function reveal() {
     clearTimeout(fallback.current);
     setRec("idle");
-    go("score");
+    go("level");
   }
 
   function build() {
@@ -159,7 +175,7 @@ export function PlanFlow() {
   function signup() {
     store.set("oki-name", name.trim());
     if (result && purpose && target && minutes)
-      store.set(SAVED, JSON.stringify({ result, weak: last?.weak ?? [], purpose, target, minutes, at: startedAt, name: name.trim() } satisfies Saved));
+      store.set(SAVED, JSON.stringify({ result, purpose, target, minutes, at: startedAt } satisfies Saved));
     go("pay");
   }
 
@@ -172,9 +188,8 @@ export function PlanFlow() {
     go("plan");
   }
 
-  const q = QUESTIONS[qi];
   const index = STEPS.indexOf(step);
-  const back: Partial<Record<Step, Step>> = { ask: "hello", why: "score", target: "why", time: "target", signup: "plan", pay: "signup" };
+  const back: Partial<Record<Step, Step>> = { test: "hello", why: "level", target: "why", time: "target", signup: "plan", pay: "signup" };
 
   return (
     <main className={`page flow step-${step}`}>
@@ -201,16 +216,16 @@ export function PlanFlow() {
         {step === "hello" && (
           <>
             <Say pose="mic" big>
-              Привет, я Оки! Ответь мне на один вопрос, как на IELTS, и я скажу, на сколько ты говоришь
+              Привет, я Оки! Прочитай мне три фразы, и я скажу, на каком уровне ты звучишь
             </Say>
             <Card>
-              <h1>Узнай свой балл Speaking и получи план</h1>
+              <h1>Узнай свой уровень и получи план</h1>
               <ol className="promise">
-                <li>Вопрос из Part 1, от {MIN_SECONDS} секунд</li>
-                <li>Балл по четырём критериям IELTS</li>
+                <li>Три фразы вслух, около минуты</li>
+                <li>Уровень произношения от A1 до C1</li>
                 <li>План на каждый день под твою цель</li>
               </ol>
-              <button className="btn3d big" onClick={() => go("ask")} disabled={demo === null}>
+              <button className="btn3d big" onClick={restart} disabled={mode === null}>
                 Начать
               </button>
               {saved && (
@@ -218,42 +233,53 @@ export function PlanFlow() {
                   Открыть мой план
                 </button>
               )}
-              <Fine>Оценка ориентировочная, это не официальный балл IELTS.</Fine>
             </Card>
           </>
         )}
 
-        {step === "ask" && (
+        {step === "test" && (
           <>
-            <Say pose="mic" level={rec === "rec" ? micLevel : undefined}>
-              {rec === "rec" ? "Слушаю тебя!" : rec === "think" ? "Считаю баллы…" : rec === "stamp" ? "Вот твой балл!" : "Отвечай как другу: полными фразами и с примером"}
+            <Say pose={rec === "next" || rec === "stamp" ? poseFor(items[items.length - 1].a.score) : "mic"} level={rec === "rec" ? micLevel : undefined}>
+              {rec === "rec"
+                ? "Слушаю каждый звук!"
+                : rec === "think"
+                  ? "Считаю…"
+                  : rec === "stamp" && result
+                    ? `Твой уровень — ${result.level}!`
+                    : rec === "next"
+                      ? `${items[items.length - 1].a.score} из 100. ${items.length === 1 ? "Дальше чуть сложнее" : "Последняя, самая хитрая"}`
+                      : "Читай вслух в обычном темпе"}
             </Say>
             <Card>
-              <p className="kicker">Speaking Part 1 · {q.topic}</p>
-              <h1 lang="en">{q.q}</h1>
-              {rec === "idle" && <p className="hint-line">{q.hint}</p>}
+              <p className="kicker">
+                Фраза {shown + 1} из {TEST.length}
+              </p>
+              <div className={rec === "rec" || rec === "think" ? "phase-recording" : rec === "next" || rec === "stamp" ? "phase-result" : undefined}>
+                <TwisterWords
+                  key={phrase.id + rec}
+                  twister={phrase}
+                  said={rec === "rec" || rec === "think" ? said : undefined}
+                  result={rec === "next" || rec === "stamp" ? items[items.length - 1].a : null}
+                />
+              </div>
+              {/* Одно видео на весь тест: камера пишет от первой фразы до плашки с уровнем. */}
               {camera && (
                 <SelfieCam
-                  phase={rec === "idle" ? "preview" : rec === "stamp" ? "stamp" : "rec"}
-                  caption={q.q}
-                  stamp={result ? { big: result.band.toFixed(1), small: "примерный балл IELTS Speaking", pose: bandPose(result.band) } : null}
+                  phase={rec === "stamp" ? "stamp" : rec === "idle" && items.length === 0 ? "preview" : "rec"}
+                  caption={twisterText(phrase)}
+                  stamp={result ? { big: result.level, small: `Похоже на носителя на ${result.native}%`, pose: poseFor(result.score) } : null}
                   onClip={(c) => {
                     setClip(c);
                     reveal();
                   }}
                 />
               )}
-              {rec !== "idle" && (
+              {rec === "rec" && (
                 <>
-                  <MicWave level={micLevel} simulate={!!demo} />
-                  <p className="live" lang="en" aria-live="polite">
-                    {live || "…"}
-                  </p>
-                  <div className="timer" role="progressbar" aria-valuemin={0} aria-valuemax={MAX_ANSWER_SECONDS} aria-valuenow={seconds}>
-                    <span style={{ inlineSize: `${Math.min(100, (seconds / MAX_ANSWER_SECONDS) * 100)}%` }} />
-                    <em>
-                      {seconds} с {seconds < MIN_SECONDS && !demo ? `· ещё ${MIN_SECONDS - seconds} с для точной оценки` : "· можно заканчивать"}
-                    </em>
+                  <MicWave level={micLevel} simulate={mode === "demo"} />
+                  <div className="timer" role="progressbar" aria-valuemin={0} aria-valuemax={MAX_SECONDS} aria-valuenow={seconds}>
+                    <span style={{ inlineSize: `${Math.min(100, (seconds / MAX_SECONDS) * 100)}%` }} />
+                    <em>{seconds} с</em>
                   </div>
                 </>
               )}
@@ -262,81 +288,82 @@ export function PlanFlow() {
                   {error}
                 </p>
               )}
-              {rec === "idle" ? (
-                <>
-                  <div className="tools">
-                    <button className="tool" onClick={() => setQi((qi + 1) % QUESTIONS.length)}>
-                      🔀 Другой вопрос
-                    </button>
-                    <button className="tool" role="switch" aria-checked={camera} onClick={() => setCamera(!camera)}>
-                      🎥 {camera ? "Снимаю" : "Снять себя"}
-                    </button>
-                  </div>
-                  <button className="btn3d big" onClick={start}>
-                    Ответить голосом
+              {rec === "idle" && items.length === 0 && (
+                <div className="tools">
+                  <button className="tool" role="switch" aria-checked={camera} onClick={() => setCamera(!camera)}>
+                    🎥 {camera ? "Снимаю" : "Снять себя"}
                   </button>
-                  {demo && <Fine>Демо-режим: браузер не распознаёт речь, вместо твоего голоса будет пример ответа.</Fine>}
-                </>
+                </div>
+              )}
+              {rec === "idle" || rec === "next" ? (
+                <button className="btn3d big" onClick={start}>
+                  {rec === "next" ? "Следующая фраза" : "Прочитать вслух"}
+                </button>
               ) : (
-                <button className="btn3d big" onClick={finish} disabled={rec !== "rec"}>
-                  {rec !== "rec" ? "Считаю баллы…" : "Готово"}
+                <button className="btn3d big" onClick={finish} disabled={rec !== "rec" || mode !== "browser"}>
+                  {rec !== "rec" ? "Считаю…" : mode === "browser" ? "Готово" : "Слушаю…"}
                 </button>
               )}
+              {mode === "demo" && <Fine>Демо-режим: браузер не распознаёт речь, баллы будут примером.</Fine>}
             </Card>
           </>
         )}
 
-        {step === "score" && result && (
+        {step === "level" && result && best && (
           <>
-            <Say pose={bandPose(result.band)}>{result.band >= 7 ? "Ого, вот это речь!" : result.band >= 5.5 ? "Хорошая база! Знаю, что подтянуть" : "Не страшно, отсюда расти быстрее всего"}</Say>
+            <Say pose={poseFor(result.score)}>
+              {result.score >= 78 ? "Ого, вот это звук!" : result.score >= 60 ? "Хорошая база! Знаю, что подтянуть" : "Не страшно, отсюда расти быстрее всего"}
+            </Say>
             <Card>
               {result.demo && <p className="kicker">Пример оценки, не твой голос</p>}
               <div className="band">
-                <b>{result.band.toFixed(1)}</b>
+                <b>{result.level}</b>
                 <span>
-                  примерный балл
-                  <br />
-                  IELTS Speaking
+                  {LEVEL_TEXT[result.level].name}
+                  <small>{LEVEL_TEXT[result.level].text}</small>
                 </span>
               </div>
-              <Bars criteria={result.criteria} />
+              <ol className="ladder" aria-label="Шкала уровней">
+                {LEVELS.map((l) => (
+                  <li key={l} className={LEVELS.indexOf(l) <= LEVELS.indexOf(result.level) ? "on" : ""} aria-current={l === result.level || undefined}>
+                    {l}
+                  </li>
+                ))}
+              </ol>
               <div className="native">
                 <div style={{ "--p": `${result.native}%` } as React.CSSProperties}>
                   <i />
                 </div>
                 <p>
-                  На <b>{result.native}%</b> похоже на носителя по темпу и чистоте звуков
+                  На <b>{result.native}%</b> похоже на носителя
                 </p>
               </div>
-              <ul className="tips">
-                {result.tips.slice(0, 3).map((t) => (
-                  <li key={t.key}>
-                    <b>{CRITERIA[t.key]}.</b> {t.text}
-                  </li>
-                ))}
-              </ul>
-              {result.fixes.length > 0 && (
-                <div className="fixes" lang="en">
-                  {result.fixes.slice(0, 3).map((f) => (
-                    <p key={f.from}>
-                      <s>{f.from}</s> <b>{f.to}</b>
-                      <small lang="ru">{f.why}</small>
-                    </p>
-                  ))}
-                </div>
+              {result.weak.length > 0 && (
+                <>
+                  <h2>Звуки, которые тебя выдают</h2>
+                  <ul className="weak">
+                    {result.weak.map((k) => (
+                      <li key={k}>
+                        <span className="ipa">/{SOUNDS[k].ipa}/</span>
+                        <p>
+                          <b>{SOUNDS[k].title}</b>
+                          {SOUNDS[k].tip}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
-              <details>
-                <summary>Что я услышал</summary>
-                <p lang="en">{result.transcript}</p>
-              </details>
               <button className="btn3d big" onClick={() => go("why")}>
                 Составить план
               </button>
-              <button className="btn3d ghost" onClick={() => go("ask")}>
-                Ответить ещё раз
+              <button className="btn3d ghost" onClick={restart}>
+                Пройти ещё раз
               </button>
-              <Fine>Считаем по темпу, паузам, словам и частым ошибкам. Точность примерно ±1 балл.</Fine>
+              <Fine>Это уровень произношения по трём фразам. Грамматику и словарь тест не проверяет.</Fine>
             </Card>
+            {clip && <ClipCard clip={clip} text={`Мой английский звучит на ${result.level}. А твой?`} />}
+            <Share score={best.score} twisterId={best.id} weakKey={result.weak[0]} />
           </>
         )}
 
@@ -351,22 +378,17 @@ export function PlanFlow() {
         )}
 
         {step === "target" && result && (
-          <Pick say={`Сейчас у тебя около ${result.band.toFixed(1)}. Какая цель?`} pose="mic" grid>
-            {TARGETS.filter((t) => t > result.band).map((t) => (
-              <Option key={t} on={target === t} onClick={() => (setTarget(t), go("time"))}>
-                {t.toFixed(1)}
+          <Pick say={`Сейчас ты звучишь на ${result.level}. Какая цель?`} pose="mic">
+            {targetsFor(result.level).map((t) => (
+              <Option key={t} badge={t} on={target === t} onClick={() => (setTarget(t), go("time"))}>
+                {t === result.level ? "Держать уровень" : LEVEL_TEXT[t].text}
               </Option>
             ))}
-            {result.band >= 8 && (
-              <Option on={target === result.band} onClick={() => (setTarget(result.band), go("time"))}>
-                Держать уровень
-              </Option>
-            )}
           </Pick>
         )}
 
         {step === "time" && (
-          <Pick say="Сколько времени в день готов(а) говорить?" pose="mic">
+          <Pick say="Сколько минут в день готов(а) заниматься?" pose="mic">
             {MINUTES.map((x) => (
               <Option key={x.m} icon={x.icon} note={x.label} on={minutes === x.m} onClick={() => (setMinutes(x.m), build())}>
                 {x.m} минут в день
@@ -382,8 +404,8 @@ export function PlanFlow() {
             </Say>
             <Card>
               <ul className="building">
-                <li>Слабое место: {CRITERIA[result.tips[0].key].toLowerCase()}</li>
-                <li>Цель: {target?.toFixed(1)}</li>
+                <li>{result.weak.length ? `Слабые звуки: ${result.weak.map((k) => `/${SOUNDS[k].ipa}/`).join(", ")}` : "Слабых звуков нет, шлифуем речь"}</li>
+                <li>Цель: {target}</li>
                 <li>{minutes} минут в день</li>
               </ul>
             </Card>
@@ -397,16 +419,16 @@ export function PlanFlow() {
               <div className="path">
                 <div>
                   <small>Сейчас</small>
-                  <b>{result.band.toFixed(1)}</b>
+                  <b>{result.level}</b>
                 </div>
                 <div className="next">
-                  <small>{dateRu(plan.nextDate)}</small>
-                  <b>{plan.nextBand.toFixed(1)}</b>
+                  <small>{plan.next === result.level ? "Держим" : dateRu(plan.nextDate)}</small>
+                  <b>{plan.next}</b>
                 </div>
-                {plan.target > plan.nextBand && (
+                {plan.target !== plan.next && (
                   <div>
                     <small>{dateRu(plan.targetDate)}</small>
-                    <b>{plan.target.toFixed(1)}</b>
+                    <b>{plan.target}</b>
                   </div>
                 )}
               </div>
@@ -432,14 +454,10 @@ export function PlanFlow() {
                   </li>
                 ))}
               </ol>
-              <p className="hint-line">
-                Звуки на тренировку: {plan.sounds.map((s) => `/${SOUNDS[s].ipa}/`).join(", ")}
-                {!last && ". Пройди скороговорку, и я подберу их точнее"}
-              </p>
               <button className="btn3d big" onClick={() => go("signup")}>
                 Сохранить план
               </button>
-              <Fine>Даты считаем так: около 30 часов практики на полбалла. Это ориентир, у всех по-разному.</Fine>
+              <Fine>Даты считаем так: около 30 часов практики на уровень. Это ориентир, у всех по-разному.</Fine>
             </Card>
           </>
         )}
@@ -470,7 +488,7 @@ export function PlanFlow() {
           </>
         )}
 
-        {step === "pay" && plan && <Pay name={name} next={plan.nextBand} date={dateRu(plan.nextDate)} minutes={minutes!} onDone={() => go("done")} />}
+        {step === "pay" && plan && <Pay name={name} next={plan.next} keep={plan.next === result?.level} date={dateRu(plan.nextDate)} minutes={minutes!} onDone={() => go("done")} />}
 
         {step === "done" && plan && (
           <>
@@ -490,28 +508,27 @@ export function PlanFlow() {
           </>
         )}
 
-        {step === "score" && clip && <ClipCard clip={clip} text="Мой ответ на IELTS Speaking" />}
-      </div>
+     </div>
     </main>
   );
 }
 
 /* ---------- Подписка: цены Oki, оплата в демо не подключена ---------- */
 
-function Pay({ name, next, date, minutes, onDone }: { name: string; next: number; date: string; minutes: number; onDone: () => void }) {
+function Pay({ name, next, keep, date, minutes, onDone }: { name: string; next: Level; keep: boolean; date: string; minutes: number; onDone: () => void }) {
   const [plan, setPlan] = useState<"yearly" | "monthly">("yearly");
   const [tapped, setTapped] = useState(false);
   return (
     <>
       <Say pose="joy">
-        {name}, твой следующий балл — {next.toFixed(1)}. {minutes} минут в день, ориентир {date}
+        {keep ? `${name}, держим ${next}! Хватит ${minutes} минут в день` : `${name}, твой следующий уровень — ${next}. ${minutes} минут в день, ориентир ${date}`}
       </Say>
       <Card>
         <h1>Oki Premium</h1>
         <ul className="promise check">
           <li>Разговоры с Оки без лимита</li>
-          <li>Весь план и новый замер балла каждый месяц</li>
-          <li>Разбор каждой ошибки и всех слабых звуков</li>
+          <li>Весь план и новый замер уровня каждый месяц</li>
+          <li>Разбор всех слабых звуков с камерой</li>
         </ul>
         <div className="prices" role="radiogroup" aria-label="Тариф">
           {(["yearly", "monthly"] as const).map((id) => (
@@ -566,35 +583,22 @@ function Say({ pose, level, big, children }: { pose: Pose; level?: React.RefObje
 const Card = ({ children }: { children: ReactNode }) => <section className="card flow-card">{children}</section>;
 const Fine = ({ children }: { children: ReactNode }) => <p className="fine">{children}</p>;
 
-function Pick({ say, pose, grid, children }: { say: string; pose: Pose; grid?: boolean; children: ReactNode }) {
+function Pick({ say, pose, children }: { say: string; pose: Pose; children: ReactNode }) {
   return (
     <>
       <Say pose={pose}>{say}</Say>
-      <div className={grid ? "options grid" : "options"}>{children}</div>
+      <div className="options">{children}</div>
     </>
   );
 }
 
-function Option({ icon, note, on, onClick, children }: { icon?: string; note?: string; on: boolean; onClick: () => void; children: ReactNode }) {
+function Option({ icon, badge, note, on, onClick, children }: { icon?: string; badge?: string; note?: string; on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button className="option" aria-pressed={on} onClick={onClick}>
       {icon && <i aria-hidden>{icon}</i>}
+      {badge && <strong>{badge}</strong>}
       <b>{children}</b>
       {note && <small>{note}</small>}
     </button>
-  );
-}
-
-function Bars({ criteria }: { criteria: Record<CriterionKey, number> }) {
-  return (
-    <ul className="bars">
-      {(Object.keys(CRITERIA) as CriterionKey[]).map((k, i) => (
-        <li key={k}>
-          <span>{CRITERIA[k]}</span>
-          <b>{criteria[k].toFixed(1)}</b>
-          <i style={{ "--p": `${(criteria[k] / 9) * 100}%`, "--d": `${i * 90}ms` } as React.CSSProperties} />
-        </li>
-      ))}
-    </ul>
   );
 }

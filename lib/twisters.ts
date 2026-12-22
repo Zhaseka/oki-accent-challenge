@@ -55,6 +55,11 @@ const LINES: [id: string, group: string, line: string][] = [
   ["life2", "life", "Where:w.r is:ih the:th nearest:ee.r railway:r.l.w station:- with:w.ih.th a lift?:l.ih"],
   ["life3", "life", "I would:w rather:r.ae.th.r live:l.ih.v near:r the:th river:r.ih.v.r than:th.ae the:th valley.:v.ae.l"],
   ["life4", "life", "We've:w.ee.v been working:w.ih remotely:r.l.ee with:w.ih.th this:th.ih team:ee all:l year.:r"],
+
+  // Тест уровня: три фразы от простой к сложной, вместе покрывают все восемь звуков.
+  ["test1", "test", "Three:th.r.ee black:l.ae cats:ae live:l.ih.v near:r the:th river.:r.ih.v"],
+  ["test2", "test", "Which:w.ih village:v.ih.l were:w.r you living:l.ih.v in:ih last:l.ae winter?:w.ih.r"],
+  ["test3", "test", "Although:l.th the:th weather:w.th.r was:w very:v.r.ee rough,:r we:w.ee thoroughly:th.r.l.ee enjoyed the:th valley.:v.ae.l"],
 ];
 
 export const TWISTERS: Twister[] = LINES.map(([id, group, line]) => ({ id, group, words: parse(line.replaceAll(":-", "")) }));
@@ -62,6 +67,8 @@ export const TWISTERS: Twister[] = LINES.map(([id, group, line]) => ({ id, group
 export function getTwister(id: string | undefined): Twister {
   return TWISTERS.find((t) => t.id === id) ?? TWISTERS[0];
 }
+
+export const TEST = ["test1", "test2", "test3"].map((id) => getTwister(id));
 
 export const twistersIn = (group: string) => TWISTERS.filter((t) => t.group === group);
 
@@ -74,7 +81,7 @@ export function nextTwister(t: Twister): Twister {
 // Фраза, где нужный звук встречается чаще всего: для заданий в плане.
 export function twisterFor(sound: SoundKey): Twister {
   const count = (t: Twister) => t.words.filter((w) => w.sounds.includes(sound)).length / t.words.length + (t.group === "mix" ? 0 : 0.05);
-  return [...TWISTERS].sort((a, b) => count(b) - count(a))[0];
+  return TWISTERS.filter((t) => t.group !== "test").sort((a, b) => count(b) - count(a))[0];
 }
 
 export const twisterText = (t: Twister) => t.words.map((x) => x.text).join(" ");

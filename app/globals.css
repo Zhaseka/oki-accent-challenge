@@ -65,6 +65,7 @@ p {
 }
 
 .page {
+  overflow-x: clip;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -1287,7 +1288,7 @@ p {
 
 .clip a,
 .flow a.btn3d,
-.ielts a.btn3d {
+.level a.btn3d {
   text-decoration: none;
   text-align: center;
 }
@@ -1298,20 +1299,20 @@ p {
   line-height: 1.45;
 }
 
-/* ---------- балл IELTS на результате челленджа ---------- */
+/* ---------- уровень на результате челленджа ---------- */
 
-.ielts {
+.level {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.ielts-nums {
+.level-nums {
   display: flex;
   gap: 12px;
 }
 
-.ielts-nums div {
+.level-nums div {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1322,7 +1323,7 @@ p {
   box-shadow: 0 6px 0 var(--cream-deep);
 }
 
-.ielts-nums b {
+.level-nums b {
   font-size: 44px;
   line-height: 1;
   font-weight: 800;
@@ -1330,7 +1331,7 @@ p {
   color: var(--orange-1);
 }
 
-.ielts-nums span {
+.level-nums span {
   font-size: 14px;
   font-weight: 600;
   color: var(--muted);
@@ -1522,24 +1523,9 @@ p {
   content: "✓";
 }
 
-.live {
-  min-height: 78px;
-  max-height: 170px;
-  overflow-y: auto;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: #fff;
-  font-size: 17px;
-  line-height: 1.45;
-}
-
 .options {
   display: grid;
   gap: 12px;
-}
-
-.options.grid {
-  grid-template-columns: repeat(3, 1fr);
 }
 
 .option {
@@ -1581,15 +1567,6 @@ p {
   color: var(--muted);
 }
 
-.options.grid .option {
-  justify-content: center;
-  padding: 14px 8px;
-}
-
-.options.grid .option b {
-  font-size: 26px;
-}
-
 .band {
   display: flex;
   align-items: center;
@@ -1606,33 +1583,101 @@ p {
 }
 
 .band span {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
 }
 
-.bars {
+.band small {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.option strong {
+  flex: 0 0 58px;
+  padding: 8px 0;
+  border-radius: 14px;
+  background: linear-gradient(var(--orange-1), var(--orange-2));
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.ladder li {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 12px;
+  background: var(--cream-deep);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.ladder li.on {
+  background: #ffd9bd;
+  color: #8f3000;
+}
+
+.ladder li[aria-current] {
+  background: linear-gradient(var(--orange-1), var(--orange-2));
+  color: #fff;
+  scale: 1.08;
+}
+
+.weak {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
-.bars li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 5px;
+.weak li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.weak .ipa {
+  flex: 0 0 58px;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--orange-1);
+  text-align: center;
+}
+
+.weak p {
   font-size: 15px;
-  font-weight: 600;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
-.bars b {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+.weak b {
+  display: block;
+  color: var(--ink);
 }
 
-.bars i,
+.flow .share {
+  width: 100%;
+  margin-top: 24px;
+}
+
 .native div {
   grid-column: 1 / -1;
   position: relative;
@@ -1641,14 +1686,13 @@ p {
   background: var(--cream-deep);
 }
 
-.bars i::after,
 .native i {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--p);
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--orange-1), var(--gold));
+  background: linear-gradient(90deg, var(--sky-mid), var(--good));
   animation: fill 700ms var(--d, 0ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -1663,59 +1707,6 @@ p {
   gap: 8px;
   font-size: 16px;
   line-height: 1.4;
-}
-
-.native i {
-  background: linear-gradient(90deg, var(--sky-mid), var(--good));
-}
-
-.tips {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-.fixes {
-  display: grid;
-  gap: 8px;
-}
-
-.fixes p {
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: #fff;
-  font-size: 16px;
-}
-
-.fixes s {
-  color: var(--bad);
-}
-
-.fixes b {
-  color: var(--good);
-}
-
-.fixes small {
-  display: block;
-  margin-top: 3px;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.flow details {
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.flow summary {
-  cursor: pointer;
-  font-weight: 700;
-  padding: 6px 0;
 }
 
 .building {

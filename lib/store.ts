@@ -1,5 +1,3 @@
-import type { SoundKey } from "./sounds";
-
 // Всё хранится только в браузере человека. localStorage может быть закрыт, поэтому ошибки глотаем.
 export const store = {
   get(k: string) {
@@ -23,7 +21,3 @@ export function readJson<T>(k: string): T | null {
     return null;
   }
 }
-
-/** Последний результат скороговорки: воронка берёт отсюда произношение и слабые звуки. */
-export type LastChallenge = { score: number; weak: SoundKey[] };
-export const LAST = "oki-last";
