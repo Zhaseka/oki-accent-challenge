@@ -1,3 +1,4 @@
+import type { T } from "./i18n";
 import { LEVELS, type Level, type TestResult } from "./level";
 import { SOUNDS, type SoundKey } from "./sounds";
 import { twisterFor } from "./twisters";
@@ -44,18 +45,17 @@ export const targetsFor = (level: Level): Level[] => {
   return up.length ? up : ["C1"];
 };
 
-export function buildPlan(r: TestResult, purpose: Purpose, target: Level, minutes: number, now = new Date()): Plan {
+export function buildPlan(r: TestResult, purpose: Purpose, target: Level, minutes: number, t: T, now = new Date()): Plan {
   const next = targetsFor(r.level)[0];
   const days = Math.ceil((HOURS_PER_LEVEL * 60) / minutes);
   const steps = Math.max(1, LEVELS.indexOf(target) - LEVELS.indexOf(r.level));
   const sounds = r.weak.length ? r.weak : (["th", "w", "r"] as SoundKey[]);
-  const topic = PURPOSES.find((p) => p.id === purpose)!.topic;
+  const topic = t(PURPOSES.find((p) => p.id === purpose)!.topic);
 
   // Минуты дня делим так, чтобы сумма всегда сходилась с обещанной.
   const warm = Math.max(2, Math.round(minutes * 0.3));
   const words = Math.max(2, Math.round(minutes * 0.2));
   const talk = minutes - warm - words;
-  const s = SOUNDS[sounds[0]];
   const ipa = (k: SoundKey) => `/${SOUNDS[k].ipa}/`;
 
   return {
@@ -65,19 +65,17 @@ export function buildPlan(r: TestResult, purpose: Purpose, target: Level, minute
     targetDate: addDays(now, days * steps),
     sounds,
     day: [
-      { icon: "👄", title: `Звук /${s.ipa}/`, text: "Скороговорка и камера-зеркало", minutes: warm, href: `/?t=${twisterFor(sounds[0]).id}` },
-      { icon: "🎙", title: "Разговор с Оки", text: `Тема: ${topic}`, minutes: talk },
-      { icon: "🃏", title: "Карточки слов", text: "Новые слова сразу вслух", minutes: words },
+      { icon: "👄", title: t("Звук {ipa}", { ipa: ipa(sounds[0]) }), text: t("Скороговорка и камера-зеркало"), minutes: warm, href: `/?t=${twisterFor(sounds[0]).id}` },
+      { icon: "🎙", title: t("Разговор с Оки"), text: t("Тема: {topic}", { topic }), minutes: talk },
+      { icon: "🃏", title: t("Карточки слов"), text: t("Новые слова сразу вслух"), minutes: words },
     ],
     weeks: [
-      { title: `Звук ${ipa(sounds[0])}`, text: SOUNDS[sounds[0]].tip },
+      { title: t("Звук {ipa}", { ipa: ipa(sounds[0]) }), text: t(SOUNDS[sounds[0]].tip) },
       sounds[1]
-        ? { title: `Звук ${ipa(sounds[1])}`, text: SOUNDS[sounds[1]].tip }
-        : { title: "Слитная речь", text: "Связываем слова, как это делают носители" },
-      { title: "Живой разговор", text: `Говорим на твою тему: ${topic}` },
-      { title: "Новый замер", text: "Те же три фразы и сравнение с первым видео" },
+        ? { title: t("Звук {ipa}", { ipa: ipa(sounds[1]) }), text: t(SOUNDS[sounds[1]].tip) }
+        : { title: t("Слитная речь"), text: t("Связываем слова, как это делают носители") },
+      { title: t("Живой разговор"), text: t("Говорим на твою тему: {topic}", { topic }) },
+      { title: t("Новый замер"), text: t("Те же три фразы и сравнение с первым видео") },
     ],
   };
 }
-
-export const dateRu = (d: Date) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });

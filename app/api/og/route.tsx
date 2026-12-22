@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { decodeChallenge } from "@/lib/challenge";
+import { decodeChallenge, NO_NAME } from "@/lib/challenge";
+import { translator } from "@/lib/i18n";
 import { poseFor, verdictFor, type Pose } from "@/lib/rank";
 import { SOUNDS } from "@/lib/sounds";
 import { getTwister } from "@/lib/twisters";
@@ -17,6 +18,8 @@ const face = (file: string, name: string) => readFile(join(fontDir, file)).then(
 const fonts = Promise.all([
   face("onest-latin-800-normal.woff", "Onest"),
   face("onest-cyrillic-800-normal.woff", "OnestCyr"),
+  // Казахские буквы: ә, ғ, қ, ң, ө, ұ, ү, һ.
+  face("onest-cyrillic-ext-800-normal.woff", "OnestKaz"),
 ]);
 const cats = Object.fromEntries(
   (["mic", "joy", "shy"] as Pose[]).map((p) => [
@@ -26,7 +29,7 @@ const cats = Object.fromEntries(
 ) as Record<Pose, Promise<string>>;
 // Ширина кота при высоте 1: позы разной формы.
 const CAT_RATIO: Record<Pose, number> = { mic: 526 / 720, joy: 669 / 720, shy: 582 / 720 };
-const F = { regular: "Onest, OnestCyr", bold: "Onest, OnestCyr", italic: "Onest, OnestCyr" };
+const F = { regular: "Onest, OnestCyr, OnestKaz", bold: "Onest, OnestCyr, OnestKaz", italic: "Onest, OnestCyr, OnestKaz" };
 
 const C = {
   skyTop: "#1f6dcf",
@@ -48,14 +51,15 @@ export async function GET(req: Request) {
   const data = decodeChallenge(params.get("d"));
   const story = params.get("f") === "story";
   const score = data?.s ?? 0;
-  const name = data?.n ?? "Друг";
+  const t = translator(data?.l ?? "ru");
+  const name = data?.n ?? NO_NAME;
   const weak = data?.w ? SOUNDS[data.w] : null;
   const twister = getTwister(data?.t);
   const pose = poseFor(score);
   const cat = await cats[pose];
   const catH = story ? 480 : 226;
-  const who = name === "Друг" || name === "Oki" ? "Мой акцент" : `Акцент ${name}`;
-  const stars = [36, 55, 83].map((t) => score >= t);
+  const who = name === NO_NAME || name === "Oki" ? t("Мой акцент") : t("Акцент {name}", { name });
+  const stars = [36, 55, 83].map((x) => score >= x);
   const k = story ? 1.45 : 1;
 
   return new ImageResponse(
@@ -124,7 +128,7 @@ export async function GET(req: Request) {
               ))}
             </div>
             <span style={{ fontSize: 28 * k, fontWeight: 800, fontFamily: F.italic, marginTop: 8 * k, textAlign: "center" }}>
-              {verdictFor(score)}
+              {t(verdictFor(score))}
             </span>
           </div>
 
@@ -160,7 +164,7 @@ export async function GET(req: Request) {
                 })}
               </div>
               <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted, maxWidth: story ? 380 : 340 }}>
-                {weak ? `Слабый звук: /${weak.ipa}/, как в «${weak.example}»` : "Прочитай вслух за 30 секунд"}
+                {weak ? t("Слабый звук: /{ipa}/, как в «{word}»", { ipa: weak.ipa, word: weak.example }) : t("Прочитай вслух за 30 секунд")}
               </span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -187,7 +191,7 @@ export async function GET(req: Request) {
                   borderBottom: `${7 * k}px solid ${C.edge}`,
                 }}
               >
-                Побьёшь мой счёт?
+                {t("Побьёшь мой счёт?")}
               </div>
             </div>
           </div>

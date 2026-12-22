@@ -120,6 +120,47 @@ p {
   border-bottom: 3px solid var(--orange-edge);
 }
 
+.lang {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--cream-deep, #f2e8dc);
+}
+
+.lang button {
+  min-width: 42px;
+  min-height: 34px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lang button[aria-checked="true"] {
+  background: #fff;
+  color: var(--orange-1);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+}
+
+.flow-bar .lang {
+  margin: 0;
+}
+
+@media (max-width: 460px) {
+  .home span {
+    display: none;
+  }
+}
+
 /* ---------- первый экран: небо, облака, холм, кот ---------- */
 
 .hero {

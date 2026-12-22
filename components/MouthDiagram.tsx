@@ -1,7 +1,9 @@
 import type { MouthShape } from "@/lib/sounds";
+import { useLang } from "./Lang";
 
 // Схема «правильного» рта для звука: губы, зубы, язык. Рисуется из параметров, без картинок.
 export function MouthDiagram({ shape, size = 160 }: { shape: MouthShape; size?: number }) {
+  const { t } = useLang();
   const cx = 100;
   const cy = 70;
   const rx = 22 + shape.width * 52;
@@ -11,7 +13,7 @@ export function MouthDiagram({ shape, size = 160 }: { shape: MouthShape; size?: 
   const innerRy = Math.max(2, ry - lip * 0.5);
 
   return (
-    <svg viewBox="0 0 200 140" width={size} height={(size * 140) / 200} role="img" aria-label="Правильная форма рта">
+    <svg viewBox="0 0 200 140" width={size} height={(size * 140) / 200} role="img" aria-label={t("Правильная форма рта")}>
       <ellipse cx={cx} cy={cy} rx={rx} ry={ry + lip * 0.6} fill="#e8616f" />
       <clipPath id="mouth-in">
         <ellipse cx={cx} cy={cy} rx={innerRx} ry={innerRy} />

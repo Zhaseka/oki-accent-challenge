@@ -1,3 +1,4 @@
+import type { Lang } from "./i18n";
 import { store } from "./store";
 
 // Голос Оки. Реплики записаны заранее. Браузер разрешает звук только после первого касания,
@@ -26,7 +27,7 @@ let analyser: AnalyserNode | null = null;
 let data: Uint8Array<ArrayBuffer> | null = null;
 let current: AudioBufferSourceNode | null = null;
 let token = 0;
-const buffers = new Map<LineId, Promise<AudioBuffer>>();
+const buffers = new Map<string, Promise<AudioBuffer>>();
 
 export const isMuted = () => store.get(MUTED) === "1";
 export function setMuted(m: boolean) {
@@ -46,19 +47,20 @@ export function unlock() {
   void ctx.resume().catch(() => {});
 }
 
-export async function speak(id: LineId) {
+export async function speak(id: LineId, lang: Lang) {
   const mine = ++token;
+  const file = lang === "kk" ? `kk/${id}` : id;
   stopCurrent();
   if (!ctx || !analyser || isMuted()) return;
   void ctx.resume().catch(() => {});
   try {
-    if (!buffers.has(id)) {
+    if (!buffers.has(file)) {
       const c = ctx;
-      const p = fetch(`/voice/${id}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b));
-      p.catch(() => buffers.delete(id));
-      buffers.set(id, p);
+      const p = fetch(`/voice/${file}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b));
+      p.catch(() => buffers.delete(file));
+      buffers.set(file, p);
     }
-    const buffer = await buffers.get(id)!;
+    const buffer = await buffers.get(file)!;
     // Пока файл грузился, могла начаться запись или другая реплика.
     if (mine !== token) return;
     current = ctx.createBufferSource();

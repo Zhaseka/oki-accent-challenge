@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { useLang } from "./Lang";
 import type { Pose } from "@/lib/rank";
 import { voiceLevel } from "@/lib/voice";
 import { createCat, RIGS } from "./CatCanvas";
@@ -22,6 +23,7 @@ type Props = {
 
 // Живой кот. Пока видеокарта не готова или анимации отключены в системе, виден обычный рисунок.
 export function HeroCat({ pose, level, listening = false, heard = 0, talk = "", onPoke }: Props) {
+  const { t } = useLang();
   const box = useRef<HTMLButtonElement>(null);
   const [alive, setAlive] = useState(false);
   const state = useRef({ pose, level, listening, talkUntil: 0, nodAt: -9, popAt: -9 });
@@ -156,7 +158,7 @@ export function HeroCat({ pose, level, listening = false, heard = 0, talk = "", 
   }, []);
 
   return (
-    <button type="button" ref={box} className={alive ? "hero-cat alive" : "hero-cat"} onClick={onPoke} aria-label="Погладить Оки">
+    <button type="button" ref={box} className={alive ? "hero-cat alive" : "hero-cat"} onClick={onPoke} aria-label={t("Погладить Оки")}>
       {POSES.map((p) => (
         // eslint-disable-next-line @next/next/no-img-element -- уже сжатый webp, оптимизация не нужна
         <img key={p} className={p === pose ? "on" : ""} src={`/cats/${p}.webp`} alt="" />

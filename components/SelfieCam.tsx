@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Pose } from "@/lib/rank";
+import { useLang } from "./Lang";
 
 const W = 720;
 const H = 1280;
@@ -37,6 +38,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number) {
  * На iPhone второй поток микрофона ломает распознавание речи в Safari, поэтому там ролик без звука.
  */
 export function SelfieCam({ phase, caption, stamp, onClip }: { phase: CamPhase; caption: string; stamp: Stamp | null; onClip: (c: Clip) => void }) {
+  const { t } = useLang();
   const canvas = useRef<HTMLCanvasElement>(null);
   const now = useRef({ phase, caption, stamp, onClip });
   const recorder = useRef<MediaRecorder | null>(null);
@@ -182,30 +184,32 @@ export function SelfieCam({ phase, caption, stamp, onClip }: { phase: CamPhase; 
 
   return (
     <div className="selfie">
-      <canvas ref={canvas} width={W} height={H} role="img" aria-label="Твоя камера" />
-      {state !== "ready" && <p>{state === "denied" ? "Нет доступа к камере. Разреши его в браузере, ответить можно и без неё" : "Включаем камеру…"}</p>}
+      <canvas ref={canvas} width={W} height={H} role="img" aria-label={t("Твоя камера")} />
+      {state !== "ready" && <p>{state === "denied" ? t("Нет доступа к камере. Разреши его в браузере, ответить можно и без неё") : t("Включаем камеру…")}</p>}
     </div>
   );
 }
 
 /** Готовый ролик: посмотреть, сохранить или отправить. */
 export function ClipCard({ clip, text }: { clip: Clip; text: string }) {
+  const { t } = useLang();
   const [shareable] = useState(() => !!navigator.canShare?.({ files: [clip.file] }));
   return (
     <section className="block clip">
-      <h2>Твоё видео готово</h2>
+      <h2>{t("Твоё видео готово")}</h2>
       <video src={clip.url} controls playsInline loop />
       <div className="clip-side">
         <p className="context">
-          Фраза и балл уже на видео.{clip.silent ? " На iPhone оно пока пишется без звука." : ""} Файл остался на твоём устройстве, мы его не получаем.
+          {t("Фраза и балл уже на видео.")} {clip.silent && `${t("На iPhone оно пока пишется без звука.")} `}
+          {t("Файл остался на твоём устройстве, мы его не получаем.")}
         </p>
         {shareable && (
           <button className="btn3d big" onClick={() => navigator.share({ files: [clip.file], text }).catch(() => {})}>
-            Поделиться видео
+            {t("Поделиться видео")}
           </button>
         )}
         <a className={shareable ? "btn3d ghost" : "btn3d big"} href={clip.url} download={clip.file.name}>
-          Сохранить видео
+          {t("Сохранить видео")}
         </a>
       </div>
     </section>

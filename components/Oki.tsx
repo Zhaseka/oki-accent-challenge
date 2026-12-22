@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Pose } from "@/lib/rank";
 import { hush, isMuted, LINES, rest, setMuted, speak, unlock, type LineId } from "@/lib/voice";
 import { HeroCat } from "./HeroCat";
+import { useLang } from "./Lang";
 
 const POKES: LineId[] = ["tickle", "pet"];
 
@@ -27,12 +28,13 @@ export function Oki({
   /** Не говорить вслух: микрофон или камера ещё пишут. */
   silent?: boolean;
 }) {
+  const { lang, t } = useLang();
   const [poke, setPoke] = useState<{ id: LineId; over: string } | null>(null);
   const [muted, setMutedState] = useState(false);
   const pokes = useRef(0);
   // Реплика на поглаживание живёт, пока кот не сказал что-то новое.
   const poked = poke && poke.over === text && !listening ? poke.id : null;
-  const shown = poked ? LINES[poked] : text;
+  const shown = poked ? t(LINES[poked]) : text;
 
   useEffect(() => {
     const id = setTimeout(() => setMutedState(isMuted()));
@@ -48,9 +50,9 @@ export function Oki({
 
   useEffect(() => {
     if (listening) rest();
-    else if (line && !silent) void speak(line);
+    else if (line && !silent) void speak(line, lang);
     else hush();
-  }, [line, text, listening, silent]);
+  }, [line, text, listening, silent, lang]);
 
   useEffect(() => {
     if (!poke) return;
@@ -63,7 +65,7 @@ export function Oki({
     const id = POKES[pokes.current++ % POKES.length];
     setPoke({ id, over: text });
     unlock();
-    if (!silent) void speak(id);
+    if (!silent) void speak(id, lang);
   }
 
   return (
@@ -82,11 +84,11 @@ export function Oki({
             type="button"
             className="sound-toggle"
             aria-pressed={!muted}
-            aria-label="Голос Оки"
+            aria-label={t("Голос Оки")}
             onClick={() => {
               setMuted(!muted);
               setMutedState(!muted);
-              if (muted && line && !silent) void speak(line);
+              if (muted && line && !silent) void speak(line, lang);
             }}
           >
             {muted ? "🔇" : "🔊"}

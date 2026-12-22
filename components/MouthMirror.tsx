@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { featuresFrom, matchSound, type Sound } from "@/lib/sounds";
+import { useLang } from "./Lang";
 import { MouthDiagram } from "./MouthDiagram";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
@@ -34,6 +35,7 @@ function loadLandmarker() {
 type Status = "loading" | "running" | "no-face" | "denied" | "error";
 
 export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => void }) {
+  const { t } = useLang();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -142,9 +144,9 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
     <div className="mirror">
       <div className="mirror-head">
         <h3>
-          Поставь рот для <span className="ipa">/{sound.ipa}/</span>
+          {t("Поставь рот для")} <span className="ipa">/{sound.ipa}/</span>
         </h3>
-        <button className="icon-btn" onClick={onClose} aria-label="Закрыть зеркало">
+        <button className="icon-btn" onClick={onClose} aria-label={t("Закрыть зеркало")}>
           ✕
         </button>
       </div>
@@ -156,34 +158,34 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
             <canvas ref={canvasRef} />
             {status !== "running" && (
               <div className="video-msg">
-                {status === "loading" && "Включаем камеру…"}
-                {status === "no-face" && "Не видим лицо. Подвинься ближе к камере"}
-                {status === "denied" && "Нет доступа к камере. Разреши его в настройках браузера"}
-                {status === "error" && "Не удалось загрузить модель лица. Проверь интернет"}
+                {status === "loading" && t("Включаем камеру…")}
+                {status === "no-face" && t("Не видим лицо. Подвинься ближе к камере")}
+                {status === "denied" && t("Нет доступа к камере. Разреши его в настройках браузера")}
+                {status === "error" && t("Не удалось загрузить модель лица. Проверь интернет")}
               </div>
             )}
           </div>
-          <figcaption>Ты</figcaption>
+          <figcaption>{t("Ты")}</figcaption>
         </figure>
         <figure className="mirror-pane target">
           <MouthDiagram shape={sound.shape} size={150} />
-          <figcaption>Как надо</figcaption>
+          <figcaption>{t("Как надо")}</figcaption>
         </figure>
       </div>
 
-      <div className="meter" aria-label={`Совпадение ${pct}%`}>
+      <div className="meter" aria-label={t("Совпадение {n}%", { n: pct })}>
         <div className="meter-fill" style={{ width: `${pct}%`, background: pct > 80 ? "var(--good)" : pct > 55 ? "var(--mid)" : "var(--bad)" }} />
-        <span>{nailed ? "Есть! Теперь скажи «" + sound.example + "»" : `Совпадение ${pct}%`}</span>
+        <span>{nailed ? t("Есть! Теперь скажи «{word}»", { word: sound.example }) : t("Совпадение {n}%", { n: pct })}</span>
       </div>
       <ul className="rules">
         {(rules.length ? rules : sound.rules.map((r) => ({ label: r.label, ok: false }))).map((r) => (
           <li key={r.label} className={r.ok ? "ok" : ""}>
-            {r.ok ? "✓" : "○"} {r.label}
+            {r.ok ? "✓" : "○"} {t(r.label)}
           </li>
         ))}
       </ul>
-      <p className="tip">{sound.tip}</p>
-      <p className="fine">Форма рта оценивается эвристикой по 52 точкам мимики MediaPipe. Это подсказка, а не чтение по губам.</p>
+      <p className="tip">{t(sound.tip)}</p>
+      <p className="fine">{t("Форма рта оценивается эвристикой по 52 точкам мимики MediaPipe. Это подсказка, а не чтение по губам.")}</p>
     </div>
   );
 }
