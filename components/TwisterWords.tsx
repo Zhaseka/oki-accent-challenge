@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import type { Assessment } from "@/lib/assess";
 import type { Twister } from "@/lib/twisters";
 
-export const tone = (x: number) => (x >= 80 ? "good" : x >= 60 ? "mid" : "bad");
+export const tone = (x: number) => (x >= 64 ? "good" : x >= 45 ? "mid" : "bad");
 
 // Фраза одна и та же во всех состояниях: подсвечивается при чтении, красится по баллам в результате.
 export function TwisterWords({ twister, said, result }: { twister: Twister; said?: Set<number>; result: Assessment | null }) {

@@ -247,6 +247,11 @@ function align(ref: string[], hyp: string[]): number[] {
   return out;
 }
 
+const WORD_CEILING = 82;
+
+/** С какого балла слово или звук считаем чистым. У Azure фонемная оценка, там планка выше. */
+export const cleanFrom = (source: Source) => (source === "azure" ? 90 : 64);
+
 export function scoreTranscript(
   t: Twister,
   heard: { transcript: string; confidence: number; durationMs: number },
@@ -255,15 +260,16 @@ export function scoreTranscript(
   const hyp = heard.transcript.split(/\s+/).map(normalizeWord).filter(Boolean);
   if (!hyp.length) throw new Error("Не расслышали ни слова. Говори громче и ближе к микрофону.");
 
-  // Распознаватель «додумывает» слова, поэтому уверенность немного снижает балл даже при совпадении.
-  const confFactor = heard.confidence > 0 ? 0.75 + 0.25 * heard.confidence : 0.92;
+  // Узнанное слово ещё не значит чистое: распознаватель исправляет акцент сам. Поэтому совпадение даёт
+  // не 100, а максимум WORD_CEILING, и чем меньше уверенность, тем ниже.
+  const word = WORD_CEILING * (heard.confidence > 0 ? Math.max(0.8, 0.6 + 0.4 * heard.confidence) : 0.9);
   const sims = align(ref, hyp);
   const words: WordResult[] = t.words.map((tw, i) => {
     const s = sims[i];
     return {
       text: tw.text,
-      // Квадрат делает шкалу строже: «tree» вместо «three» (похожесть 0.8) даёт 64, а не 80.
-      accuracy: clamp(s * s * 100 * (s === 1 ? confFactor : 1)),
+      // Квадрат делает шкалу строже: «tree» вместо «three» (похожесть 0.8) теряет больше трети балла.
+      accuracy: clamp(s * s * word),
       error: s === 0 ? "Omission" : s < 0.75 ? "Mispronunciation" : "None",
     };
   });
@@ -275,7 +281,7 @@ export function scoreTranscript(
   const fluency = clamp(100 - Math.abs(wps - 2.6) * 22);
   // Пропущенные слова считаются нулём, иначе можно прочитать половину и получить высокий балл.
   const overall = mean(words.map((x) => x.accuracy));
-  const score = clamp(overall * 0.75 + fluency * 0.1 + completeness * 0.15);
+  const score = clamp(overall * 0.85 + fluency * 0.1 + completeness * 0.05);
 
   return { source: "browser", score, accuracy, fluency, completeness, words, sounds: soundsFromWords(t, words), heard: heard.transcript };
 }
@@ -286,13 +292,13 @@ export function demoAssessment(t: Twister): Assessment {
   const weak: SoundKey[] = ["th", "w", "ae"];
   const words: WordResult[] = t.words.map((tw, i) => {
     const hit = tw.sounds.some((k) => weak.includes(k));
-    const accuracy = hit ? 48 + ((i * 17) % 22) : 82 + ((i * 7) % 16);
+    const accuracy = hit ? 40 + ((i * 17) % 20) : 74 + ((i * 7) % 11);
     return { text: tw.text, accuracy, error: accuracy < 60 ? "Mispronunciation" : "None" };
   });
   const accuracy = clamp(mean(words.map((x) => x.accuracy)));
   return {
     source: "demo",
-    score: clamp(accuracy * 0.6 + 84 * 0.15 + 100 * 0.25),
+    score: clamp(accuracy * 0.85 + 84 * 0.1 + 100 * 0.05),
     accuracy,
     fluency: 84,
     completeness: 100,
@@ -302,4 +308,4 @@ export function demoAssessment(t: Twister): Assessment {
 }
 
 export const worstSounds = (a: Assessment, n = 3) =>
-  a.sounds.filter((s) => s.score < 90).slice(0, n).map((s) => SOUNDS[s.key]);
+  a.sounds.filter((s) => s.score < cleanFrom(a.source)).slice(0, n).map((s) => SOUNDS[s.key]);

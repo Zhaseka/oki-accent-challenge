@@ -32,7 +32,7 @@ const MAX_SECONDS = 30;
 
 const SOURCE_LABEL: Record<Source, string> = {
   azure: "Оценка по звукам: Azure Pronunciation Assessment",
-  browser: "Оценка по словам: распознавание речи в браузере",
+  browser: "Оценка по словам: распознавание речи в браузере. Шкала строгая: сам акцент браузер слышит не полностью, поэтому 100 не ставим",
   demo: "Демо-режим: браузер не распознаёт речь, результат примерный",
 };
 
@@ -205,8 +205,8 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         <div className="hill" aria-hidden />
       </section>
 
-      <section className={`card game${landed && result && result.score < 60 ? " shake" : ""}`} aria-live="polite">
-        {landed && result && result.score >= 80 && <Confetti />}
+      <section className={`card game${landed && result && result.score < 50 ? " shake" : ""}`} aria-live="polite">
+        {landed && result && result.score >= 72 && <Confetti />}
         {phase === "intro" && !challenge && (
           <div className="tabs" role="radiogroup" aria-label="Тема фразы">
             {GROUPS.map((g) => (
@@ -331,8 +331,8 @@ function ScoreHead({ result, challenge, onLanded }: { result: Assessment; challe
         <span>из 100</span>
       </div>
       {/* Звёзды загораются по очереди, когда счётчик доехал: 50, 70 и 90 баллов. */}
-      <div className="stars" aria-label={`${[50, 70, 90].filter((t) => result.score >= t).length} из 3 звёзд`}>
-        {[50, 70, 90].map((t, i) => (
+      <div className="stars" aria-label={`${[36, 55, 83].filter((t) => result.score >= t).length} из 3 звёзд`}>
+        {[36, 55, 83].map((t, i) => (
           <span key={t} className={result.score >= t ? "on" : ""} style={{ "--d": `${i * 120}ms` } as React.CSSProperties}>
             ★
           </span>

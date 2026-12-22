@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   const cat = await cats[pose];
   const catH = story ? 480 : 226;
   const who = name === "Друг" || name === "Oki" ? "Мой акцент" : `Акцент ${name}`;
-  const stars = [50, 70, 90].map((t) => score >= t);
+  const stars = [36, 55, 83].map((t) => score >= t);
   const k = story ? 1.45 : 1;
 
   return new ImageResponse(

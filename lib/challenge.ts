@@ -20,14 +20,15 @@ export const cleanName = (n: unknown) =>
   typeof n === "string" ? n.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 18) : "";
 
 export function encodeChallenge(c: ChallengeData): string {
-  return toB64url(JSON.stringify({ ...c, n: cleanName(c.n) }));
+  return toB64url(JSON.stringify({ v: 2, ...c, n: cleanName(c.n) }));
 }
 
 export function decodeChallenge(d: string | null | undefined): ChallengeData | null {
   if (!d) return null;
   try {
     const raw = JSON.parse(fromB64url(d));
-    const s = Math.round(Number(raw.s));
+    // Ссылки без версии сделаны на старой, мягкой шкале: пересчитываем, иначе такой счёт нельзя побить.
+    const s = Math.round(Number(raw.s) * (raw.v === 2 ? 1 : 0.84));
     if (!Number.isFinite(s) || s < 0 || s > 100) return null;
     return {
       n: cleanName(raw.n) || "Друг",

@@ -312,7 +312,7 @@ export function PlanFlow() {
         {step === "level" && result && best && (
           <>
             <Say pose={poseFor(result.score)}>
-              {result.score >= 78 ? "Ого, вот это звук!" : result.score >= 60 ? "Хорошая база! Знаю, что подтянуть" : "Не страшно, отсюда расти быстрее всего"}
+              {result.score >= 72 ? "Ого, вот это звук!" : result.score >= 55 ? "Хорошая база! Знаю, что подтянуть" : "Не страшно, отсюда расти быстрее всего"}
             </Say>
             <Card>
               {result.demo && <p className="kicker">Пример оценки, не твой голос</p>}
@@ -360,7 +360,7 @@ export function PlanFlow() {
               <button className="btn3d ghost" onClick={restart}>
                 Пройти ещё раз
               </button>
-              <Fine>Это уровень произношения по трём фразам. Грамматику и словарь тест не проверяет.</Fine>
+              <Fine>Это уровень произношения по трём фразам. Шкала строгая, 100 не ставим. Грамматику и словарь тест не проверяет.</Fine>
             </Card>
             {clip && <ClipCard clip={clip} text={`Мой английский звучит на ${result.level}. А твой?`} />}
             <Share score={best.score} level={result.level} twisterId={best.id} weakKey={result.weak[0]} />

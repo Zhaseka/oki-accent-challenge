@@ -70,7 +70,7 @@ export function Share({
       {/* eslint-disable-next-line @next/next/no-img-element -- динамическая PNG-карточка, оптимизация не нужна */}
       <img
         className="share-card"
-        src={`/api/og?v=7&d=${previewCode}`}
+        src={`/api/og?v=8&d=${previewCode}`}
         alt={`Карточка результата: ${score} из 100`}
         width={1200}
         height={630}
@@ -97,7 +97,7 @@ export function Share({
         <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
           WhatsApp
         </a>
-        <a href={`/api/og?v=7&d=${code}&f=story`} download="oki-accent.png">
+        <a href={`/api/og?v=8&d=${code}&f=story`} download="oki-accent.png">
           Картинка для Stories
         </a>
         <button className="link" onClick={copy}>
