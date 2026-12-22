@@ -15,11 +15,11 @@ import {
   type Source,
 } from "@/lib/assess";
 import { encodeChallenge, type ChallengeData } from "@/lib/challenge";
-import { verdictFor } from "@/lib/cat";
+import { poseFor, verdictFor } from "@/lib/rank";
 import { SOUNDS, type Sound } from "@/lib/sounds";
 import { getTwister, normalizeWord, TWISTERS, type Twister } from "@/lib/twisters";
 import { Confetti } from "./Confetti";
-import { LiveCat } from "./LiveCat";
+import { HeroCat } from "./HeroCat";
 import { MicWave } from "./MicWave";
 import { MouthMirror } from "./MouthMirror";
 
@@ -198,11 +198,11 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
               <h1 className="title">
                 Проверь свой <em>английский акцент</em>
               </h1>
-              <p className="lead">30 секунд: балл, слабые звуки и вызов другу</p>
+              <p className="lead">Балл, слабые звуки и вызов другу</p>
             </>
           )}
         </div>
-        <LiveCat className="hero-cat" level={phase === "recording" ? micLevel : undefined} />
+        <HeroCat pose={landed && result ? poseFor(result.score) : "mic"} level={phase === "recording" ? micLevel : undefined} />
         <div className="hill" aria-hidden />
       </section>
 
@@ -481,7 +481,7 @@ function Share({
       {/* eslint-disable-next-line @next/next/no-img-element -- динамическая PNG-карточка, оптимизация не нужна */}
       <img
         className="share-card"
-        src={`/api/og?v=4&d=${previewCode}`}
+        src={`/api/og?v=5&d=${previewCode}`}
         alt={`Карточка результата: ${result.score} из 100`}
         width={1200}
         height={630}
@@ -508,7 +508,7 @@ function Share({
         <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
           WhatsApp
         </a>
-        <a href={`/api/og?v=4&d=${code}&f=story`} download="oki-accent.png">
+        <a href={`/api/og?v=5&d=${code}&f=story`} download="oki-accent.png">
           Картинка для Stories
         </a>
         <button className="link" onClick={copy}>

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { decodeChallenge } from "@/lib/challenge";
-import { catSvg, moodFor, verdictFor } from "@/lib/cat";
+import { poseFor, verdictFor, type Pose } from "@/lib/rank";
 import { SOUNDS } from "@/lib/sounds";
 import { getTwister } from "@/lib/twisters";
 
@@ -18,10 +18,18 @@ const fonts = Promise.all([
   face("onest-latin-800-normal.woff", "Onest"),
   face("onest-cyrillic-800-normal.woff", "OnestCyr"),
 ]);
+const cats = Object.fromEntries(
+  (["mic", "joy", "shy"] as Pose[]).map((p) => [
+    p,
+    readFile(join(process.cwd(), "assets/cats", `${p}.png`)).then((b) => `data:image/png;base64,${b.toString("base64")}`),
+  ]),
+) as Record<Pose, Promise<string>>;
+// Ширина кота при высоте 1: позы разной формы.
+const CAT_RATIO: Record<Pose, number> = { mic: 526 / 720, joy: 669 / 720, shy: 582 / 720 };
 const F = { regular: "Onest, OnestCyr", bold: "Onest, OnestCyr", italic: "Onest, OnestCyr" };
 
 const C = {
-  skyTop: "#3f8fe6",
+  skyTop: "#1f6dcf",
   skyLow: "#bfe0fb",
   cream: "#fbf6ef",
   creamDeep: "#f2e8dc",
@@ -43,7 +51,9 @@ export async function GET(req: Request) {
   const name = data?.n ?? "Друг";
   const weak = data?.w ? SOUNDS[data.w] : null;
   const twister = getTwister(data?.t);
-  const cat = `data:image/svg+xml;base64,${Buffer.from(catSvg(moodFor(score))).toString("base64")}`;
+  const pose = poseFor(score);
+  const cat = await cats[pose];
+  const catH = story ? 480 : 226;
   const who = name === "Друг" || name === "Oki" ? "Мой акцент" : `Акцент ${name}`;
   const stars = [50, 70, 90].map((t) => score >= t);
   const k = story ? 1.45 : 1;
@@ -125,6 +135,7 @@ export async function GET(req: Request) {
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
+                position: "relative",
                 flex: 1,
                 background: "#fff",
                 borderRadius: 32 * k,
@@ -148,13 +159,19 @@ export async function GET(req: Request) {
                   );
                 })}
               </div>
-              <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted }}>
+              <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted, maxWidth: story ? 380 : 340 }}>
                 {weak ? `Слабый звук: /${weak.ipa}/, как в «${weak.example}»` : "Прочитай вслух за 30 секунд"}
               </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={cat}
+                width={Math.round(catH * CAT_RATIO[pose])}
+                height={catH}
+                alt=""
+                style={{ position: "absolute", right: 22 * k, bottom: 10 * k }}
+              />
             </div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cat} width={110 * k} height={100 * k} alt="" />
               <div
                 style={{
                   display: "flex",
