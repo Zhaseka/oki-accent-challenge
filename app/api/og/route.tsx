@@ -130,6 +130,7 @@ export async function GET(req: Request) {
             <span style={{ fontSize: 28 * k, fontWeight: 800, fontFamily: F.italic, marginTop: 8 * k, textAlign: "center" }}>
               {t(verdictFor(score))}
             </span>
+            {data?.avg && <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted, marginTop: 6 * k }}>{t("среднее за 5 фраз")}</span>}
           </div>
 
           {/* фраза и вызов */}
@@ -164,7 +165,7 @@ export async function GET(req: Request) {
                 })}
               </div>
               <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted, maxWidth: story ? 380 : 340 }}>
-                {weak ? t("Слабый звук: /{ipa}/, как в «{word}»", { ipa: weak.ipa, word: weak.example }) : t("Прочитай вслух за 30 секунд")}
+                {weak ? t("Слабый звук: /{ipa}/, как в «{word}»", { ipa: weak.ipa, word: weak.example }) : t("Прочитай вслух 5 фраз")}
               </span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

@@ -26,7 +26,6 @@ import { MicWave } from "./MicWave";
 import { Card, Fine, Say } from "./Flow";
 import { Pay } from "./Pay";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
-import { Share } from "./Share";
 import { TwisterWords } from "./TwisterWords";
 
 const STEPS = ["hello", "test", "level", "why", "target", "time", "build", "plan", "signup", "pay", "done"] as const;
@@ -100,8 +99,6 @@ export function PlanFlow() {
     () => (result && purpose && target && minutes && startedAt ? buildPlan(result, purpose, target, minutes, t, new Date(startedAt)) : null),
     [result, purpose, target, minutes, startedAt, t],
   );
-  // Другу отправляем фразу, которая получилась лучше всего.
-  const best = result && [...result.phrases].sort((a, b) => b.score - a.score)[0];
 
   function go(next: Step) {
     setStep(next);
@@ -315,7 +312,7 @@ export function PlanFlow() {
           </>
         )}
 
-        {step === "level" && result && best && (
+        {step === "level" && result && (
           <>
             <Say pose={poseFor(result.score)}>
               {result.score >= 72 ? t("Ого, вот это звук!") : result.score >= 55 ? t("Хорошая база! Знаю, что подтянуть") : t("Не страшно, отсюда расти быстрее всего")}
@@ -369,7 +366,13 @@ export function PlanFlow() {
               <Fine>{t("Это уровень произношения по трём фразам. Шкала строгая, 100 не ставим. Грамматику и словарь тест не проверяет.")}</Fine>
             </Card>
             {clip && <ClipCard clip={clip} text={t("Мой английский звучит на {level}. А твой?", { level: result.level })} />}
-            <Share score={best.score} level={result.level} twisterId={best.id} weakKey={result.weak[0]} />
+            <section className="block">
+              <h2>{t("Брось вызов другу")}</h2>
+              <p className="context">{t("Прочитай 5 фраз, посчитаем средний балл. Друг прочитает те же.")}</p>
+              <Link className="btn3d ghost" href="/">
+                {t("Записать 5 фраз")}
+              </Link>
+            </section>
           </>
         )}
 

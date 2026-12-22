@@ -309,3 +309,19 @@ export function demoAssessment(t: Twister): Assessment {
 
 export const worstSounds = (a: Assessment, n = 3) =>
   a.sounds.filter((s) => s.score < cleanFrom(a.source)).slice(0, n).map((s) => SOUNDS[s.key]);
+
+/** Итог раунда: среднее арифметическое по фразам. Звуки усредняем по фразам, где они встретились. */
+export function averageRound(items: Assessment[]): Assessment {
+  const avg = (f: (a: Assessment) => number) => clamp(mean(items.map(f)));
+  const acc: Partial<Record<SoundKey, number[]>> = {};
+  for (const a of items) for (const s of a.sounds) (acc[s.key] ??= []).push(s.score);
+  return {
+    source: items[0].source,
+    score: avg((a) => a.score),
+    accuracy: avg((a) => a.accuracy),
+    fluency: avg((a) => a.fluency),
+    completeness: avg((a) => a.completeness),
+    words: items.flatMap((a) => a.words),
+    sounds: sortSounds(acc),
+  };
+}

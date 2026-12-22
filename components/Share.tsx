@@ -7,7 +7,7 @@ import type { SoundKey } from "@/lib/sounds";
 import { store } from "@/lib/store";
 import { useLang } from "./Lang";
 
-/** Вызов другу: карточка с баллом и ссылка, по которой друг читает ту же фразу. */
+/** Вызов другу: карточка с баллом и ссылка, по которой друг читает те же пять фраз. */
 export function Share({
   score,
   level,
@@ -42,7 +42,7 @@ export function Share({
     return () => clearTimeout(id);
   }, [toast]);
   const url = `${location.origin}/c/${code}`;
-  const text = t("Мой английский звучит на {level}, а за эту фразу у меня {score} из 100. Побьёшь?", { level, score });
+  const text = t("Мой английский звучит на {level}: в среднем {score} из 100 за 5 фраз. Побьёшь?", { level, score });
 
   async function challengeFriend() {
     store.set("oki-name", name);
@@ -69,11 +69,11 @@ export function Share({
   return (
     <section className="block share">
       <h2>{t("Брось вызов другу")}</h2>
-      <p className="context">{t("Друг откроет ссылку, прочитает ту же фразу и увидит, кто из вас звучит чище.")}</p>
+      <p className="context">{t("Друг откроет ссылку, прочитает те же 5 фраз и увидит, у кого средний балл выше.")}</p>
       {/* eslint-disable-next-line @next/next/no-img-element -- динамическая PNG-карточка, оптимизация не нужна */}
       <img
         className="share-card"
-        src={`/api/og?v=9&d=${previewCode}`}
+        src={`/api/og?v=10&d=${previewCode}`}
         alt={t("Карточка результата: {score} из 100", { score })}
         width={1200}
         height={630}
@@ -100,7 +100,7 @@ export function Share({
         <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
           WhatsApp
         </a>
-        <a href={`/api/og?v=9&d=${code}&f=story`} download="oki-accent.png">
+        <a href={`/api/og?v=10&d=${code}&f=story`} download="oki-accent.png">
           {t("Картинка для Stories")}
         </a>
         <button className="link" onClick={copy}>

@@ -16,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
   metadataBase: new URL(siteUrl),
   title: "Oki Accent Challenge",
-  description: t("Прочитай скороговорку, узнай свой акцент за 30 секунд и вызови друга."),
-  openGraph: { images: [{ url: "/api/og?v=9&d=eyJuIjoiT2tpIiwicyI6ODcsInQiOiJtaXgiLCJ3IjoidGgifQ", width: 1200, height: 630 }] },
+  description: t("Прочитай 5 фраз, узнай свой акцент и вызови друга."),
+  openGraph: { images: [{ url: "/api/og?v=10&d=eyJuIjoiT2tpIiwicyI6ODcsInQiOiJtaXgiLCJ3IjoidGgifQ", width: 1200, height: 630 }] },
   };
 }
 

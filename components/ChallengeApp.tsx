@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   assessWithAzure,
+  averageRound,
   azureAvailable,
   browserSpeechAvailable,
   demoAssessment,
@@ -18,7 +19,7 @@ import type { ChallengeData } from "@/lib/challenge";
 import { poseFor, verdictFor } from "@/lib/rank";
 import type { Sound } from "@/lib/sounds";
 import { LEVEL_TEXT, levelFor, nativeLikeness } from "@/lib/level";
-import { getTwister, GROUPS, nextTwister, normalizeWord, twistersIn, twisterText, type Twister } from "@/lib/twisters";
+import { getTwister, GROUPS, normalizeWord, ROUND, roundFrom, twistersIn, twisterText, type Twister } from "@/lib/twisters";
 import { LINES, type LineId } from "@/lib/voice";
 import { Confetti } from "./Confetti";
 import { LangSwitch, useLang } from "./Lang";
@@ -31,9 +32,11 @@ import { SoundTrainer } from "./SoundTrainer";
 import { tone, TwisterWords } from "./TwisterWords";
 
 // Пока человек решается, кот сам зазывает. После последней реплики больше не пристаёт.
-const INVITES: LineId[] = ["hello", "thirty", "bet", "stay"];
+// Реплики thirty («тридцать секунд») и stay («всего одна фраза») озвучены, но раунду из пяти фраз не подходят.
+const INVITES: LineId[] = ["hello", "bet"];
 
-type Phase = "intro" | "recording" | "analyzing" | "result";
+// next — фраза оценена, на экране уже следующая.
+type Phase = "intro" | "recording" | "analyzing" | "next" | "result";
 const MAX_SECONDS = 30;
 
 const SOURCE_LABEL: Record<Source, string> = {
@@ -45,7 +48,10 @@ const SOURCE_LABEL: Record<Source, string> = {
 export function ChallengeApp({ challenge }: { challenge: ChallengeData | null }) {
   const { t } = useLang();
   const [phase, setPhase] = useState<Phase>("intro");
-  const [twister, setTwister] = useState<Twister>(() => getTwister(challenge?.t));
+  const [first, setFirst] = useState<Twister>(() => getTwister(challenge?.t));
+  const [takes, setTakes] = useState<Assessment[]>([]);
+  const round = useMemo(() => roundFrom(first), [first]);
+  const twister = round[Math.min(takes.length, ROUND - 1)];
   const [mode, setMode] = useState<Source | null>(null);
   const [live, setLive] = useState("");
   const [seconds, setSeconds] = useState(0);
@@ -66,7 +72,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     const wanted = params.get("t");
     (async () => {
       // Задания из плана ведут сразу на нужную фразу: /?t=wv2.
-      if (wanted && !challenge) setTwister(getTwister(wanted));
+      if (wanted && !challenge) setFirst(getTwister(wanted));
       if (forceDemo) return setMode("demo");
       if (await azureAvailable()) return setMode("azure");
       setMode(browserSpeechAvailable() ? "browser" : "demo");
@@ -112,7 +118,6 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     setResult(null);
     setSeconds(0);
     setLanded(false);
-    setClip(null);
     setReturned(false);
     setPhase("recording");
     try {
@@ -144,11 +149,17 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
 
   function retry() {
     setClip(null);
+    setTakes([]);
+    setResult(null);
+    setError(null);
     setPhase("intro");
   }
 
   function show(r: Assessment) {
-    setResult(r);
+    const all = [...takes, r];
+    setTakes(all);
+    if (all.length < ROUND) return setPhase("next");
+    setResult(averageRound(all));
     setPhase("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -160,7 +171,8 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         ? t("Нет доступа к микрофону. Разреши его в настройках браузера и попробуй снова.")
         : msg || t("Что-то пошло не так. Попробуй ещё раз."),
     );
-    setPhase("intro");
+    // Уже прочитанные фразы не теряем: переписать нужно только эту.
+    setPhase(takes.length ? "next" : "intro");
   }
 
   // Подсвечиваем уже сказанные слова: так видно, что тебя слышат.
@@ -193,10 +205,16 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
           : result.score >= 55
             ? "good"
             : "retry"
-        : undefined;
+        : phase === "next" && error
+          ? "deaf"
+          : undefined;
   const words = twister.words.length;
   const speech = line
     ? t(LINES[line])
+    : phase === "next"
+      ? takes.length === ROUND - 1
+        ? t("Последняя! Соберись")
+        : t("Есть! Давай следующую")
     : phase === "recording"
       ? said.size === 0
         ? t("Ушки на макушке. Читай!")
@@ -238,6 +256,13 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
               </h1>
               <p className="lead">{t("Кот слушает каждый звук")}</p>
             </>
+          ) : phase === "next" ? (
+            <>
+              <h1 className="title">
+                {t("Фраза")} <em>{t("{n} из {total}", { n: takes.length + 1, total: ROUND })}</em>
+              </h1>
+              <p className="lead">{t("За прошлую — {score} из 100", { score: takes[takes.length - 1].score })}</p>
+            </>
           ) : phase === "analyzing" ? (
             <h1 className="title">
               {t("Считаем")} <em>{t("твой акцент")}</em>…
@@ -251,13 +276,14 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
               <h1 className="title">
                 {t("Побьёшь")} <em>{t("{score} из 100?", { score: challenge.s })}</em>
               </h1>
+              <p className="lead">{t("5 фраз, считаем средний балл")}</p>
             </>
           ) : (
             <>
               <h1 className="title">
                 {t("Проверь свой")} <em>{t("английский акцент")}</em>
               </h1>
-              <p className="lead">{t("Балл, слабые звуки и вызов другу")}</p>
+              <p className="lead">{t("5 фраз, средний балл и вызов другу")}</p>
             </>
           )}
         </div>
@@ -278,21 +304,23 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         {phase === "intro" && !challenge && (
           <div className="tabs" role="radiogroup" aria-label={t("Тема фразы")}>
             {GROUPS.map((g) => (
-              <button key={g.id} role="radio" aria-checked={g.id === twister.group} onClick={() => setTwister(twistersIn(g.id)[0])}>
+              <button key={g.id} role="radio" aria-checked={g.id === first.group} onClick={() => setFirst(twistersIn(g.id)[0])}>
                 {t(g.label)}
               </button>
             ))}
           </div>
         )}
-        <TwisterWords twister={twister} said={recording ? said : undefined} result={phase === "result" ? result : null} />
+        {phase === "result" && result ? (
+          <Takes round={round} takes={takes} score={result.score} />
+        ) : (
+          <>
+            <Steps takes={takes} />
+            <TwisterWords twister={twister} said={recording ? said : undefined} result={null} />
+          </>
+        )}
 
         {phase === "intro" && (
           <div className="tools">
-            {!challenge && (
-              <button className="tool" onClick={() => setTwister(nextTwister(twister))}>
-                🔀 {t("Другая фраза")}
-              </button>
-            )}
             <button className="tool" role="switch" aria-checked={camera} onClick={() => setCamera(!camera)}>
               🎥 {camera ? t("Снимаю") : t("Снять себя")}
             </button>
@@ -314,11 +342,6 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
             <em>{phase === "analyzing" ? t("Слушаем каждый звук…") : t("{s} с из {max}", { s: seconds, max: MAX_SECONDS })}</em>
           </div>
         )}
-        {phase === "result" && result?.heard && result.source === "browser" && (
-          <p className="heard">
-            {t("Услышали:")} <i lang="en">{result.heard}</i>
-          </p>
-        )}
         {error && (
           <p className="error" role="alert">
             {t(error)}
@@ -329,6 +352,16 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
           <button className="btn3d big" onClick={start} disabled={mode === null}>
             {challenge ? t("Принять вызов") : t("Записать")}
           </button>
+        )}
+        {phase === "next" && (
+          <>
+            <button className="btn3d big" onClick={start}>
+              {t("Записать фразу {n}", { n: takes.length + 1 })}
+            </button>
+            <button className="btn3d ghost" onClick={retry}>
+              {t("Начать заново")}
+            </button>
+          </>
         )}
         {phase === "intro" && !challenge && (
           <Link className="to-plan" href="/plan">
@@ -345,7 +378,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
       </section>
 
       {phase === "result" && result && clip && <ClipCard clip={clip} text={t("Мой английский звучит на {level}. Побьёшь?", { level: levelFor(result.score) })} />}
-      {phase === "result" && result && <Share score={result.score} level={levelFor(result.score)} twisterId={twister.id} weakKey={worstSounds(result)[0]?.key} />}
+      {phase === "result" && result && <Share score={result.score} level={levelFor(result.score)} twisterId={first.id} weakKey={worstSounds(result)[0]?.key} />}
       {phase === "result" && result && <LevelCard result={result} />}
       {phase === "result" && result && <Sounds result={result} mode={mode ?? "demo"} />}
       {(phase === "result" || (phase === "intro" && !challenge)) && <Leaderboard score={phase === "result" ? result?.score : undefined} />}
@@ -359,6 +392,50 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
 
       <footer className="foot">{mode ? t(SOURCE_LABEL[result?.source ?? mode]) : " "}</footer>
     </main>
+  );
+}
+
+/* ---------- Пять фраз раунда ---------- */
+
+function Steps({ takes }: { takes: Assessment[] }) {
+  const { t } = useLang();
+  return (
+    <ol className="steps" aria-label={t("Готово фраз: {n} из {total}", { n: takes.length, total: ROUND })}>
+      {Array.from({ length: ROUND }, (_, i) => (
+        <li key={i} className={takes[i] ? tone(takes[i].score) : i === takes.length ? "now" : ""}>
+          {takes[i]?.score ?? i + 1}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Takes({ round, takes, score }: { round: Twister[]; takes: Assessment[]; score: number }) {
+  const { t } = useLang();
+  return (
+    <div className="takes">
+      <ol>
+        {takes.map((a, i) => (
+          <li key={round[i].id}>
+            <b className={tone(a.score)}>{a.score}</b>
+            <div>
+              <TwisterWords twister={round[i]} result={a} />
+              {a.heard && a.source === "browser" && (
+                <p className="heard">
+                  {t("Услышали:")} <i lang="en">{a.heard}</i>
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mean">
+        {t("Среднее:")} ({takes.map((a) => a.score).join(" + ")}) ÷ {ROUND}{" "}
+        <span>
+          = <b>{score}</b>
+        </span>
+      </p>
+    </div>
   );
 }
 
@@ -450,7 +527,7 @@ function LevelCard({ result }: { result: Assessment }) {
         </div>
       </div>
       <p className="context">
-        {t("{text}. Это оценка по одной фразе: прочитай три, и Оки точнее определит уровень и составит план.", { text: t(LEVEL_TEXT[level].text) })}
+        {t("{text}. Это среднее по 5 фразам. Пройди тест уровня, и Оки составит план.", { text: t(LEVEL_TEXT[level].text) })}
       </p>
       <Link className="btn3d big" href="/plan">
         {t("Пройти тест и получить план")}

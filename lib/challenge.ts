@@ -4,7 +4,7 @@ import { getTwister } from "./twisters";
 
 // Вызов живёт прямо в ссылке: без базы и регистрации, друг открывает и сразу играет.
 // Подделать результат можно, для демо это осознанный компромисс (см. README).
-export type ChallengeData = { n: string; s: number; t: string; w?: SoundKey; l?: Lang };
+export type ChallengeData = { n: string; s: number; t: string; w?: SoundKey; l?: Lang; /** Балл — среднее за раунд. В ссылках до третьей версии он за одну фразу. */ avg?: boolean };
 
 /** Имя, если человек его не ввёл. На экране переводится. */
 export const NO_NAME = "Друг";
@@ -24,7 +24,7 @@ export const cleanName = (n: unknown) =>
   typeof n === "string" ? n.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 18) : "";
 
 export function encodeChallenge(c: ChallengeData): string {
-  return toB64url(JSON.stringify({ v: 2, ...c, n: cleanName(c.n), l: c.l === "kk" ? "kk" : undefined }));
+  return toB64url(JSON.stringify({ v: 3, n: cleanName(c.n), s: c.s, t: c.t, w: c.w, l: c.l === "kk" ? "kk" : undefined }));
 }
 
 export function decodeChallenge(d: string | null | undefined): ChallengeData | null {
@@ -32,7 +32,7 @@ export function decodeChallenge(d: string | null | undefined): ChallengeData | n
   try {
     const raw = JSON.parse(fromB64url(d));
     // Ссылки без версии сделаны на старой, мягкой шкале: пересчитываем, иначе такой счёт нельзя побить.
-    const s = Math.round(Number(raw.s) * (raw.v === 2 ? 1 : 0.84));
+    const s = Math.round(Number(raw.s) * (raw.v >= 2 ? 1 : 0.84));
     if (!Number.isFinite(s) || s < 0 || s > 100) return null;
     return {
       n: cleanName(raw.n) || NO_NAME,
@@ -40,6 +40,7 @@ export function decodeChallenge(d: string | null | undefined): ChallengeData | n
       t: getTwister(raw.t).id,
       w: raw.w in SOUNDS ? raw.w : undefined,
       l: isLang(raw.l) ? raw.l : undefined,
+      avg: raw.v >= 3,
     };
   } catch {
     return null;
