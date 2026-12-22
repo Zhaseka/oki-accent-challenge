@@ -6,22 +6,34 @@ import { catSvg, moodFor, verdictFor } from "@/lib/cat";
 import { SOUNDS } from "@/lib/sounds";
 import { getTwister } from "@/lib/twisters";
 
-// Карточка результата в стиле сайта: балл на красном поле и бумажное окно с той же фразой,
-// где отмечены слова со слабым звуком. 1200×630 для превью ссылки, f=story даёт 1080×1920 для Stories.
+// Карточка результата в стиле Oki: небо, кремовая карточка с баллом, звёздами и рангом,
+// фраза с подсвеченными словами слабого звука и оранжевая объёмная кнопка.
+// 1200×630 для превью ссылки, f=story даёт 1080×1920 для Stories.
 
 const fontDir = join(process.cwd(), "assets/fonts");
-const fonts = Promise.all(
-  (["latin", "cyrillic"] as const).flatMap((subset) =>
-    ([600, 800] as const).map(async (weight) => ({
-      name: "Onest",
-      data: await readFile(join(fontDir, `onest-${subset}-${weight}-normal.woff`)),
-      weight,
-      style: "normal" as const,
-    })),
-  ),
-);
+const face = (file: string, name: string) => readFile(join(fontDir, file)).then((data) => ({ name, data, weight: 800 as const, style: "normal" as const }));
+// Генератор карточек не разбирает кириллицу из файлов Inter и рисует её запасным тонким шрифтом,
+// поэтому здесь близкий по рисунку Onest, одно жирное начертание для обоих алфавитов.
+const fonts = Promise.all([
+  face("onest-latin-800-normal.woff", "Onest"),
+  face("onest-cyrillic-800-normal.woff", "OnestCyr"),
+]);
+const F = { regular: "Onest, OnestCyr", bold: "Onest, OnestCyr", italic: "Onest, OnestCyr" };
 
-const C = { field: "#cc3a12", paper: "#f3eddf", ink: "#141210", soft: "#fff1ea", on: "#fff7ee", bad: "#b82d08", muted: "#8a8073" };
+const C = {
+  skyTop: "#3f8fe6",
+  skyLow: "#bfe0fb",
+  cream: "#fbf6ef",
+  creamDeep: "#f2e8dc",
+  ink: "#1f1a17",
+  muted: "#6f655d",
+  orange1: "#ff5300",
+  orange2: "#ff7900",
+  edge: "#af3900",
+  bad: "#d23a12",
+  gold: "#ffc23a",
+  grass: "#6fc257",
+};
 
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
@@ -33,27 +45,8 @@ export async function GET(req: Request) {
   const twister = getTwister(data?.t);
   const cat = `data:image/svg+xml;base64,${Buffer.from(catSvg(moodFor(score))).toString("base64")}`;
   const who = name === "Друг" || name === "Oki" ? "Мой акцент" : `Акцент ${name}`;
-  const k = story ? 1.5 : 1;
-
-  const words = (
-    <div style={{ display: "flex", flexWrap: "wrap", fontSize: 46 * k, fontWeight: 800, lineHeight: 1.12, letterSpacing: -1.2 }}>
-      {twister.words.map((w, i) => {
-        const hit = weak && w.sounds.includes(weak.key);
-        return (
-          <span
-            key={i}
-            style={{
-              color: hit ? C.bad : C.ink,
-              marginRight: 14 * k,
-              borderBottom: hit ? `${5 * k}px solid ${C.bad}` : `${5 * k}px solid transparent`,
-            }}
-          >
-            {w.text}
-          </span>
-        );
-      })}
-    </div>
-  );
+  const stars = [50, 70, 90].map((t) => score >= t);
+  const k = story ? 1.45 : 1;
 
   return new ImageResponse(
     (
@@ -62,61 +55,124 @@ export async function GET(req: Request) {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: story ? "column" : "row",
-          background: C.field,
-          color: C.on,
-          fontFamily: "Onest",
-          padding: story ? "110px 80px" : "52px 56px",
-          gap: story ? 60 : 48,
+          flexDirection: "column",
+          position: "relative",
+          background: `linear-gradient(180deg, ${C.skyTop} 0%, ${C.skyLow} 100%)`,
+          fontFamily: F.regular,
+          color: C.ink,
+          padding: story ? "120px 70px" : "40px 48px",
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: story ? "100%" : 430 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 * k, fontSize: 30 * k, fontWeight: 800 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cat} width={52 * k} height={47 * k} alt="" />
-            <span>oki</span>
-            <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.soft, marginLeft: 6 }}>Accent Challenge</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", marginTop: story ? 80 : 0 }}>
-            <span style={{ fontSize: 28 * k, fontWeight: 600, color: C.soft }}>{who} в английском</span>
-            <div style={{ display: "flex", alignItems: "flex-end", lineHeight: 0.8, marginTop: 10 }}>
-              <span style={{ fontSize: 250 * k, fontWeight: 800, letterSpacing: -14 * k }}>{score}</span>
-              <span style={{ fontSize: 46 * k, fontWeight: 600, color: C.soft, marginLeft: 8, marginBottom: 22 * k }}>/100</span>
-            </div>
-            <span style={{ fontSize: 38 * k, fontWeight: 800, marginTop: 22 * k, letterSpacing: -0.8 }}>{verdictFor(score)}</span>
-          </div>
+        {/* холм */}
+        <div
+          style={{
+            position: "absolute",
+            left: -80,
+            right: -80,
+            bottom: story ? -260 : -170,
+            height: story ? 420 : 260,
+            borderRadius: "50%",
+            background: C.grass,
+          }}
+        />
+        <div style={{ display: "flex", alignItems: "center", gap: 12, color: "#fff", fontSize: 30 * k, fontWeight: 800 }}>
+          <span style={{ fontFamily: F.bold }}>Oki</span>
+          <span style={{ fontSize: 22 * k, fontWeight: 600, opacity: 0.9 }}>Accent Challenge</span>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 26 * k }}>
+        <div style={{ display: "flex", flexDirection: story ? "column" : "row", gap: 28 * k, marginTop: story ? 80 : 26, flex: 1 }}>
+          {/* балл */}
           <div
             style={{
               display: "flex",
               flexDirection: "column",
-              justifyContent: "space-between",
-              flex: 1,
-              background: C.paper,
-              color: C.ink,
-              padding: `${40 * k}px ${40 * k}px ${30 * k}px`,
+              alignItems: "center",
+              justifyContent: "center",
+              width: story ? "100%" : 430,
+              background: C.cream,
+              borderRadius: 36 * k,
+              borderBottom: `${8 * k}px solid ${C.creamDeep}`,
+              padding: `${24 * k}px ${20 * k}px`,
             }}
           >
-            {words}
-            <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted }}>
-              {weak ? `Слабый звук: /${weak.ipa}/, как в «${weak.example}»` : "Прочитай вслух за 30 секунд"}
+            <span style={{ fontSize: 24 * k, fontWeight: 600, color: C.muted }}>{who}</span>
+            <div style={{ display: "flex", alignItems: "baseline", color: C.orange1, lineHeight: 1, fontFamily: F.bold }}>
+              <span style={{ fontSize: 170 * k, fontWeight: 800, letterSpacing: -8 * k }}>{score}</span>
+              <span style={{ fontSize: 30 * k, fontWeight: 800, color: C.muted, marginLeft: 8 }}>/100</span>
+            </div>
+            <div style={{ display: "flex", gap: 8 * k, marginTop: 4 }}>
+              {stars.map((on, i) => (
+                <svg key={i} width={44 * k} height={44 * k} viewBox="0 0 24 24">
+                  <path
+                    d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"
+                    fill={on ? C.gold : C.creamDeep}
+                    stroke={on ? "#d18a00" : C.creamDeep}
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ))}
+            </div>
+            <span style={{ fontSize: 34 * k, fontWeight: 800, fontFamily: F.italic, marginTop: 8 * k, textAlign: "center" }}>
+              {verdictFor(score)}
             </span>
           </div>
-          <div
-            style={{
-              display: "flex",
-              alignSelf: story ? "stretch" : "flex-end",
-              justifyContent: "center",
-              background: C.ink,
-              color: C.paper,
-              fontSize: 32 * k,
-              fontWeight: 800,
-              padding: `${20 * k}px ${40 * k}px`,
-            }}
-          >
-            Побьёшь мой счёт?
+
+          {/* фраза и вызов */}
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 18 * k }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                flex: 1,
+                background: "#fff",
+                borderRadius: 32 * k,
+                padding: `${30 * k}px ${32 * k}px`,
+              }}
+            >
+              <div style={{ display: "flex", flexWrap: "wrap", fontSize: 44 * k, fontWeight: 800, fontFamily: F.bold, lineHeight: 1.15, letterSpacing: -1 }}>
+                {twister.words.map((w, i) => {
+                  const hit = weak && w.sounds.includes(weak.key);
+                  return (
+                    <span
+                      key={i}
+                      style={{
+                        marginRight: 13 * k,
+                        color: hit ? C.bad : C.ink,
+                        borderBottom: `${5 * k}px solid ${hit ? C.bad : "transparent"}`,
+                      }}
+                    >
+                      {w.text}
+                    </span>
+                  );
+                })}
+              </div>
+              <span style={{ fontSize: 22 * k, fontWeight: 600, color: C.muted }}>
+                {weak ? `Слабый звук: /${weak.ipa}/, как в «${weak.example}»` : "Прочитай вслух за 30 секунд"}
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cat} width={110 * k} height={100 * k} alt="" />
+              <div
+                style={{
+                  display: "flex",
+                  flex: 1,
+                  justifyContent: "center",
+                  color: "#fff",
+                  fontSize: 34 * k,
+                  fontWeight: 800,
+                  fontFamily: F.bold,
+                  padding: `${20 * k}px ${28 * k}px`,
+                  borderRadius: 24 * k,
+                  background: `linear-gradient(${C.orange1}, ${C.orange2})`,
+                  borderBottom: `${7 * k}px solid ${C.edge}`,
+                }}
+              >
+                Побьёшь мой счёт?
+              </div>
+            </div>
           </div>
         </div>
       </div>

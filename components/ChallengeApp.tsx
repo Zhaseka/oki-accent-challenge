@@ -15,10 +15,9 @@ import {
   type Source,
 } from "@/lib/assess";
 import { encodeChallenge, type ChallengeData } from "@/lib/challenge";
-import { moodFor, verdictFor } from "@/lib/cat";
+import { verdictFor } from "@/lib/cat";
 import { SOUNDS, type Sound } from "@/lib/sounds";
 import { getTwister, normalizeWord, TWISTERS, type Twister } from "@/lib/twisters";
-import { Cat } from "./Cat";
 import { Confetti } from "./Confetti";
 import { LiveCat } from "./LiveCat";
 import { MicWave } from "./MicWave";
@@ -156,95 +155,107 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     <main className={`page phase-${phase}`}>
       <header className="bar">
         <Link className="home" href="/" rel="home">
-          <Cat size={30} />
-          oki
+          Oki
+          <span>Accent Challenge</span>
         </Link>
-        <span className="bar-note">Accent Challenge</span>
+        <a className="bar-cta" href="https://okilang.app" target="_blank" rel="noreferrer">
+          Приложение
+        </a>
       </header>
 
-      <section className="stage">
-        <div className="stage-head">
+      <section className="hero">
+        <div className="sky" aria-hidden>
+          <i className="cloud c1" />
+          <i className="cloud c2" />
+          <i className="cloud c3" />
+        </div>
+        <div className="hero-text">
           {phase === "result" && result ? (
             <ScoreHead result={result} challenge={challenge} onLanded={() => setLanded(true)} />
-          ) : challenge ? (
+          ) : phase === "recording" ? (
+            <>
+              <h1 className="title">
+                Читай <em>вслух</em>
+              </h1>
+              <p className="lead">Кот слушает каждый звук</p>
+            </>
+          ) : phase === "analyzing" ? (
             <h1 className="title">
-              {challenge.n} набрал(а) {challenge.s}. Побьёшь?
+              Считаем <em>твой акцент</em>…
             </h1>
+          ) : challenge ? (
+            <>
+              <p className="dare">
+                <b>{challenge.n.slice(0, 1).toUpperCase()}</b>
+                {challenge.n} бросает тебе вызов
+              </p>
+              <h1 className="title">
+                Побьёшь <em>{challenge.s} из 100?</em>
+              </h1>
+            </>
           ) : (
-            <h1 className="title">Какой у тебя акцент в английском?</h1>
-          )}
-        </div>
-
-        <div className="window-wrap">
-          <LiveCat className="peek-cat" level={phase === "recording" ? micLevel : undefined} />
-          {phase === "intro" && (
             <>
-              <span className="sticker s1">30 секунд</span>
-              <span className="sticker s2">без регистрации</span>
+              <h1 className="title">
+                Проверь свой <em>английский акцент</em>
+              </h1>
+              <p className="lead">30 секунд: балл, слабые звуки и вызов другу</p>
             </>
           )}
-          {landed && result && result.score >= 80 && <Confetti />}
-          <div className={`window${landed && result && result.score < 60 ? " shake" : ""}`} aria-live="polite">
-            <TwisterWords twister={twister} said={recording ? said : undefined} result={phase === "result" ? result : null} />
-            <div className="window-foot">
-              {phase === "intro" && !challenge && (
-                <div className="picker" role="radiogroup" aria-label="Фраза">
-                  {TWISTERS.map((t) => (
-                    <button key={t.id} role="radio" aria-checked={t.id === twister.id} onClick={() => setTwister(t)}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {phase === "intro" && challenge && <span>Фраза из вызова. У тебя 30 секунд</span>}
-              {phase === "recording" && <MicWave level={micLevel} simulate={mode === "demo"} />}
-              {recording && (
-                <div className="timer" role="progressbar" aria-valuemin={0} aria-valuemax={MAX_SECONDS} aria-valuenow={seconds}>
-                  <span
-                    style={{
-                      inlineSize: `${Math.min(100, (seconds / MAX_SECONDS) * 100)}%`,
-                    }}
-                  />
-                  <em>{phase === "analyzing" ? "Слушаем каждый звук…" : `${seconds} с из ${MAX_SECONDS}`}</em>
-                </div>
-              )}
-              {phase === "result" && result?.heard && result.source === "browser" && (
-                <span>
-                  Услышали: <i lang="en">{result.heard}</i>
-                </span>
-              )}
-            </div>
-          </div>
         </div>
+        <LiveCat className="hero-cat" level={phase === "recording" ? micLevel : undefined} />
+        <div className="hill" aria-hidden />
+      </section>
 
-        <div className="stage-side">
-          {phase === "intro" && (
-            <>
-              <p className="context">Прочитай фразу вслух. Через 30 секунд увидишь балл за каждое слово и звуки, которые выдают акцент.</p>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <div className="action">
-                <button className="ts-button" onClick={start} disabled={mode === null}>
-                  {challenge ? "Принять вызов" : "Записать"}
-                </button>
-                <small>Нужен только микрофон</small>
-              </div>
-            </>
-          )}
-          {phase === "recording" && mode === "browser" && (
-            <div className="action">
-              <button className="ts-button" onClick={finish}>
-                Готово
+      <section className={`card game${landed && result && result.score < 60 ? " shake" : ""}`} aria-live="polite">
+        {landed && result && result.score >= 80 && <Confetti />}
+        {phase === "intro" && !challenge && (
+          <div className="tabs" role="radiogroup" aria-label="Фраза">
+            {TWISTERS.map((t) => (
+              <button key={t.id} role="radio" aria-checked={t.id === twister.id} onClick={() => setTwister(t)}>
+                {t.label}
               </button>
-              <small>Читай в обычном темпе</small>
-            </div>
-          )}
-          {phase === "recording" && mode === "azure" && <p className="context">Запись остановится сама, когда ты замолчишь.</p>}
-          {phase === "recording" && mode === "demo" && <p className="context">Демо-режим: результат появится через пару секунд.</p>}
-        </div>
+            ))}
+          </div>
+        )}
+        <TwisterWords twister={twister} said={recording ? said : undefined} result={phase === "result" ? result : null} />
+
+        {phase === "intro" && (
+          <ul className="chips">
+            <li>⏱ 30 секунд</li>
+            <li>🎙 Нужен микрофон</li>
+            <li>🙈 Без регистрации</li>
+          </ul>
+        )}
+        {phase === "recording" && <MicWave level={micLevel} simulate={mode === "demo"} />}
+        {recording && (
+          <div className="timer" role="progressbar" aria-valuemin={0} aria-valuemax={MAX_SECONDS} aria-valuenow={seconds}>
+            <span style={{ inlineSize: `${Math.min(100, (seconds / MAX_SECONDS) * 100)}%` }} />
+            <em>{phase === "analyzing" ? "Слушаем каждый звук…" : `${seconds} с из ${MAX_SECONDS}`}</em>
+          </div>
+        )}
+        {phase === "result" && result?.heard && result.source === "browser" && (
+          <p className="heard">
+            Услышали: <i lang="en">{result.heard}</i>
+          </p>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {phase === "intro" && (
+          <button className="btn3d big" onClick={start} disabled={mode === null}>
+            {challenge ? "Принять вызов" : "Записать"}
+          </button>
+        )}
+        {phase === "recording" && mode === "browser" && (
+          <button className="btn3d big live" onClick={finish}>
+            Готово
+          </button>
+        )}
+        {phase === "recording" && mode === "azure" && <p className="hint">Запись остановится сама, когда ты замолчишь</p>}
+        {phase === "recording" && mode === "demo" && <p className="hint">Демо-режим: результат через пару секунд</p>}
       </section>
 
       {phase === "result" && result && <After result={result} twister={twister} onRetry={() => setPhase("intro")} />}
@@ -315,13 +326,20 @@ function ScoreHead({ result, challenge, onLanded }: { result: Assessment; challe
     <div className={done ? "score-head landed" : "score-head"}>
       {challenge && (
         <p className="versus">
-          {diff > 0 ? "Победа." : diff < 0 ? `Минус ${-diff}.` : "Ничья."} Ты {result.score}, {challenge.n} {challenge.s}
+          {diff > 0 ? "🏆 Победа!" : diff < 0 ? `Минус ${-diff}` : "Ничья"} · ты {result.score}, {challenge.n} {challenge.s}
         </p>
       )}
       <div className="score">
         <b>{shown}</b>
-        <span>/100</span>
-        <Cat mood={moodFor(result.score)} size={64} className="score-cat" />
+        <span>из 100</span>
+      </div>
+      {/* Звёзды загораются по очереди, когда счётчик доехал: 50, 70 и 90 баллов. */}
+      <div className="stars" aria-label={`${[50, 70, 90].filter((t) => result.score >= t).length} из 3 звёзд`}>
+        {[50, 70, 90].map((t, i) => (
+          <span key={t} className={result.score >= t ? "on" : ""} style={{ "--d": `${i * 120}ms` } as React.CSSProperties}>
+            ★
+          </span>
+        ))}
       </div>
       <h1 className="verdict">{verdictFor(result.score)}</h1>
       <dl className="subs">
@@ -375,22 +393,22 @@ function After({ result, twister, onRetry }: { result: Assessment; twister: Twis
                     <span className={`sound-score ${tone(sc)}`}>{sc}</span>
                     <span className="sound-go">{on ? "Свернуть" : "Тренировать"}</span>
                   </button>
-                  {on && <MouthMirror sound={s} onClose={() => setPractice(null)} />}
                 </li>
               );
             })}
           </ul>
+          {practice && <MouthMirror sound={practice} onClose={() => setPractice(null)} />}
         </section>
       )}
 
       <Share result={result} twister={twister} weakKey={weak[0]?.key} setToast={setToast} />
 
       <section className="block again">
-        <button className="link" onClick={onRetry}>
+        <button className="btn3d ghost" onClick={onRetry}>
           Попробовать ещё раз
         </button>
         <button
-          className="link"
+          className="btn3d ghost"
           onClick={() => setToast(`В приложении здесь откроется урок по /${(weak[0] ?? SOUNDS.th).ipa}/. Deep link в Oki пока замокан`)}
         >
           Урок в Oki
@@ -462,8 +480,8 @@ function Share({
       <p className="context">Друг откроет ссылку, прочитает ту же фразу и увидит, кто из вас звучит чище.</p>
       {/* eslint-disable-next-line @next/next/no-img-element -- динамическая PNG-карточка, оптимизация не нужна */}
       <img
-        className="card"
-        src={`/api/og?v=3&d=${previewCode}`}
+        className="share-card"
+        src={`/api/og?v=4&d=${previewCode}`}
         alt={`Карточка результата: ${result.score} из 100`}
         width={1200}
         height={630}
@@ -479,7 +497,7 @@ function Share({
         />
       </label>
       <div className="action">
-        <button className="ts-button" onClick={challengeFriend}>
+        <button className="btn3d big" onClick={challengeFriend}>
           Бросить вызов
         </button>
       </div>
@@ -490,7 +508,7 @@ function Share({
         <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
           WhatsApp
         </a>
-        <a href={`/api/og?v=3&d=${code}&f=story`} download="oki-accent.png">
+        <a href={`/api/og?v=4&d=${code}&f=story`} download="oki-accent.png">
           Картинка для Stories
         </a>
         <button className="link" onClick={copy}>

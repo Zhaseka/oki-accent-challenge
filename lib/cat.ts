@@ -35,13 +35,14 @@ export function catSvg(mood: Mood = "happy"): string {
 
 export const moodFor = (score: number): Mood => (score >= 80 ? "wow" : score >= 60 ? "happy" : "meh");
 
+// Ранги вместо сухой оценки: их хочется показать друзьям.
 export const verdictFor = (score: number) =>
   score >= 90
     ? "Почти носитель"
     : score >= 80
-      ? "Очень чисто"
+      ? "Звучишь как в сериале"
       : score >= 65
-        ? "Неплохо, акцент слышно"
+        ? "Уверенный турист"
         : score >= 45
-          ? "Акцент заметный"
-          : "Есть над чем поработать";
+          ? "Акцент из 9 класса"
+          : "Только разогреваешься";

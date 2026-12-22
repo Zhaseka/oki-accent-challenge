@@ -1,18 +1,24 @@
-/* Направление «экспонат на сплошном цвете»: фраза лежит в бумажном окне на красно-оранжевом поле,
-   вокруг неё только название и одно действие. Окно не уходит со сцены: запись и результат происходят в нём же. */
+/* Стиль Oki (okilang.app): небо и холм в первом экране, кот-маскот, кремовые карточки с крупным скруглением,
+   объёмные оранжевые кнопки с тёмной кромкой снизу. Игровая карточка с фразой наезжает на небо и остаётся
+   на месте во всех состояниях: запись и результат происходят в ней же. */
 
 :root {
-  --field: #cc3a12;
-  --field-deep: #a82e0c;
-  --paper: #f3eddf;
-  --ink: #141210;
-  --ink-soft: #5b5248;
-  --on-field: #fff7ee;
-  --on-field-soft: #fff1ea;
-  --good: #1d7a4b;
-  --mid: #8f5608;
-  --bad: #b82d08;
-  --space: clamp(1rem, 4.4vw, 4.5rem);
+  --sky-top: #3f8fe6;
+  --sky-mid: #6aaef0;
+  --sky-low: #bfe0fb;
+  --cream: #fbf6ef;
+  --cream-deep: #f2e8dc;
+  --ink: #1f1a17;
+  --muted: #6f655d;
+  --orange-1: #ff5300;
+  --orange-2: #ff7900;
+  --orange-edge: #af3900;
+  --good: #1e8a55;
+  --mid: #b06a00;
+  --bad: #d23a12;
+  --gold: #ffc23a;
+  --page: #ffffff;
+  --radius: 28px;
   color-scheme: light;
 }
 
@@ -23,9 +29,9 @@
 html,
 body {
   margin: 0;
-  background: var(--field);
-  color: var(--on-field);
-  font-family: var(--font-onest), system-ui, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -52,178 +58,321 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
 
 .page {
   min-height: 100dvh;
-  padding: 0 var(--space) calc(var(--space) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* ---------- верхняя строка ---------- */
+/* ---------- плавающая шапка-капсула, как у Oki ---------- */
 
 .bar {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  max-width: 720px;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-block: 14px;
-  font-size: 15px;
+  padding: 8px 8px 8px 18px;
+  background: var(--cream);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.05), 0 10px 30px -12px rgba(20, 50, 90, 0.35);
 }
 
 .home {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: baseline;
   gap: 8px;
-  color: var(--on-field);
   text-decoration: none;
-  font-weight: 700;
+  color: var(--orange-1);
+  font-weight: 800;
   font-size: 22px;
   letter-spacing: -0.02em;
 }
 
-.bar-note {
-  color: var(--on-field-soft);
-  font-weight: 500;
+.home span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
-/* ---------- сцена: заголовок, окно, действие ---------- */
-
-.stage {
-  display: grid;
-  gap: clamp(1rem, 2vw, 2rem);
-  grid-template-columns: 1fr;
-  grid-template-areas:
-    "window"
-    "head"
-    "side";
-  padding-block: clamp(0.5rem, 3vw, 3rem) clamp(1.5rem, 4vw, 4rem);
+.bar-cta {
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 9px 16px;
+  border-radius: 14px;
+  background: linear-gradient(var(--orange-1), var(--orange-2));
+  border-bottom: 3px solid var(--orange-edge);
 }
 
-.stage-head {
-  grid-area: head;
-}
+/* ---------- первый экран: небо, облака, холм, кот ---------- */
 
-.window-wrap {
-  grid-area: window;
+.hero {
   position: relative;
-  margin-top: 46px;
-  display: flex;
-  flex-direction: column;
+  overflow: hidden;
+  min-height: 510px;
+  padding: 96px 20px 0;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-low) 100%);
+  color: #fff;
+  text-align: center;
 }
 
-.window {
-  flex: 1;
+.sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cloud {
+  position: absolute;
+  height: 46px;
+  background: #fff;
+  border-radius: 999px;
+  opacity: 0.85;
+  filter: blur(0.5px);
+  animation: drift 38s linear infinite;
+}
+
+.cloud::before,
+.cloud::after {
+  content: "";
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+}
+
+.cloud::before {
+  width: 56%;
+  height: 150%;
+  left: 14%;
+  bottom: 30%;
+}
+
+.cloud::after {
+  width: 40%;
+  height: 120%;
+  right: 12%;
+  bottom: 25%;
+}
+
+.cloud.c1 {
+  width: 150px;
+  top: 150px;
+  left: -40px;
+}
+
+.cloud.c2 {
+  width: 110px;
+  top: 290px;
+  right: -20px;
+  opacity: 0.7;
+  animation-duration: 52s;
+  animation-direction: reverse;
+}
+
+.cloud.c3 {
+  width: 90px;
+  top: 95px;
+  right: 22%;
+  opacity: 0.55;
+  animation-duration: 64s;
+}
+
+@keyframes drift {
+  from {
+    translate: -30px 0;
+  }
+  50% {
+    translate: 30px 0;
+  }
+  to {
+    translate: -30px 0;
+  }
+}
+
+.hero-text {
   position: relative;
-  background: var(--paper);
-  color: var(--ink);
-  padding: clamp(1.25rem, 3.4vw, 3rem) clamp(1.25rem, 3.4vw, 3rem) clamp(1rem, 2vw, 1.6rem);
-  min-height: clamp(15rem, 52vw, 30rem);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 1.5rem;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08), 0 24px 40px -28px rgba(70, 14, 0, 0.6);
-}
-
-.stage-side {
-  grid-area: side;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  z-index: 2;
+  max-width: 560px;
+  margin: 0 auto;
 }
 
 .title {
-  font-size: clamp(2.2rem, 11vw, 4.4rem);
-  font-weight: 650;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  text-wrap: pretty;
-  max-width: 11em;
+  font-size: clamp(32px, 8.6vw, 56px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(20, 60, 120, 0.25);
 }
 
-.context {
-  font-size: clamp(1.05rem, 1.3vw, 1.3rem);
+.title em {
+  display: block;
+  font-style: italic;
+  font-weight: 800;
+}
+
+.lead {
+  margin-top: 14px;
+  font-size: 18px;
   line-height: 1.45;
-  max-width: 34ch;
-  color: var(--on-field);
+  opacity: 0.92;
 }
 
-.action {
-  display: flex;
+.dare {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.action small {
-  color: var(--on-field-soft);
-  font-size: 14px;
-}
-
-.error {
-  background: var(--ink);
-  color: var(--paper);
-  padding: 12px 14px;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  font-weight: 600;
   font-size: 15px;
-  line-height: 1.4;
 }
 
-@media (min-width: 900px) {
-  .stage {
-    grid-template-columns: minmax(16rem, 1.05fr) minmax(0, 1.6fr) minmax(13rem, 0.75fr);
-    grid-template-areas: "head window side";
-    align-items: end;
-    min-height: calc(100dvh - 120px);
+.dare b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--orange-2);
+  font-size: 15px;
+}
+
+.hero-cat {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 58px;
+  width: min(230px, 58vw);
+  translate: -50% 0;
+  filter: drop-shadow(0 18px 24px rgba(40, 70, 20, 0.25));
+  transition: translate 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), scale 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.phase-recording .hero-cat {
+  scale: 1.06;
+}
+
+.phase-result .hero-cat {
+  translate: -50% 60px;
+  scale: 0.8;
+}
+
+.hill {
+  position: absolute;
+  z-index: 1;
+  left: -10%;
+  right: -10%;
+  bottom: -70px;
+  height: 170px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background:
+    radial-gradient(circle at 18% 30%, #fff8 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 22%, #ffe27a 0 3px, transparent 4px),
+    radial-gradient(circle at 42% 40%, #fff8 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 45%, #ffe27a 0 2px, transparent 3px),
+    linear-gradient(#8fd46b, #5fb34a);
+}
+
+.cat-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.2s 2.5s infinite;
+}
+
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
   }
-  .stage-head {
-    align-self: center;
-  }
-  .title {
-    font-size: clamp(2.6rem, 3.5vw, 4.6rem);
-  }
-  .stage-side {
-    align-self: end;
-  }
-  .action {
-    flex-direction: column;
-    align-items: flex-end;
-    text-align: end;
-  }
-  .phase-result .stage {
-    min-height: auto;
-    align-items: start;
+  95% {
+    transform: scaleY(0.1);
   }
 }
 
-.phase-result .window {
-  min-height: 0;
+/* ---------- игровая карточка ---------- */
+
+.card {
+  background: var(--cream);
+  border-radius: var(--radius);
 }
 
-/* ---------- фраза ---------- */
+.game {
+  position: relative;
+  z-index: 5;
+  width: calc(100% - 24px);
+  max-width: 640px;
+  margin: -88px auto 0;
+  padding: 18px 18px 20px;
+  box-shadow: 0 8px 0 var(--cream-deep), 0 24px 50px -24px rgba(20, 50, 90, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--cream-deep);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs button {
+  flex: 1 0 auto;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.tabs button[aria-checked="true"] {
+  background: #fff;
+  color: var(--orange-1);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.06);
+}
 
 .twister {
-  font-size: clamp(1.9rem, 8.4vw, 3.7rem);
-  line-height: 1.12;
-  font-weight: 650;
+  font-size: clamp(28px, 7.6vw, 42px);
+  line-height: 1.15;
+  font-weight: 800;
   letter-spacing: -0.025em;
+  padding: 6px 4px 0;
 }
 
 .twister .w {
   position: relative;
-  transition: color 0.35s ease-out, opacity 0.35s;
+  transition: color 0.3s ease-out;
 }
 
 .phase-recording .twister .w,
 .phase-analyzing .twister .w {
-  color: #b8ad9d;
+  color: #c9bcad;
 }
 
 .twister .w.said {
-  color: var(--ink);
+  color: var(--orange-1);
 }
 
 .twister .w.good {
@@ -247,43 +396,63 @@ p {
 }
 
 .twister sup {
-  font-size: 0.32em;
-  font-weight: 600;
+  font-size: 0.34em;
+  font-weight: 700;
   letter-spacing: 0;
   margin-left: 0.12em;
-  vertical-align: 1.6em;
+  vertical-align: 1.5em;
   font-variant-numeric: tabular-nums;
 }
 
-.window-foot {
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips li {
   font-size: 14px;
-  color: var(--ink-soft);
+  font-weight: 600;
+  color: var(--muted);
+  background: #fff;
+  border-radius: 999px;
+  padding: 7px 12px;
+}
+
+.heard,
+.hint {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.hint {
+  text-align: center;
+}
+
+.error {
+  background: #ffe6df;
+  color: #9b2a0c;
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.4;
 }
 
-.picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
-
-.picker button {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  padding: 6px 0;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.picker button[aria-checked="true"] {
-  color: var(--ink);
-  border-color: var(--ink);
+.wave {
+  display: block;
+  width: 100%;
+  height: 56px;
+  color: var(--orange-2);
 }
 
 .timer {
   position: relative;
-  height: 28px;
+  height: 30px;
   display: flex;
   align-items: center;
 }
@@ -294,214 +463,283 @@ p {
   position: absolute;
   left: 0;
   bottom: 0;
-  height: 3px;
+  height: 8px;
+  border-radius: 999px;
 }
 
 .timer::before {
   right: 0;
-  background: #ddd3c3;
+  background: var(--cream-deep);
 }
 
 .timer span {
-  background: var(--field);
+  background: linear-gradient(90deg, var(--orange-1), var(--gold));
   transition: inline-size 0.25s linear;
 }
 
 .timer em {
   font-style: normal;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
-  padding-bottom: 8px;
+  padding-bottom: 14px;
 }
 
 .phase-analyzing .timer span {
   inline-size: 100% !important;
-  animation: listen 0.9s ease-in-out infinite alternate;
+  animation: listen 0.8s ease-in-out infinite alternate;
 }
 
 @keyframes listen {
   from {
-    opacity: 0.35;
+    opacity: 0.4;
   }
 }
 
-/* ---------- кнопка (Taste Skill, вариант cut) ---------- */
+/* ---------- объёмная кнопка Oki: градиент и кромка, при нажатии «проваливается» ---------- */
 
-.ts-button {
-  --ts-fill: var(--ink);
-  --ts-label: var(--paper);
-  display: inline-block;
-  position: relative;
-  isolation: isolate;
-  min-block-size: 3.4em;
-  padding: 0.9em 1.9em;
-  color: var(--ts-label);
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-align: center;
+.btn3d {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border-radius: 18px;
+  font-weight: 800;
+  font-size: 17px;
+  color: #fff;
+  background: linear-gradient(var(--orange-1), var(--orange-2));
+  border-bottom: 5px solid var(--orange-edge);
+  transition: transform 0.08s, border-bottom-width 0.08s, filter 0.15s;
 }
 
-.ts-button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--ts-fill);
-  clip-path: polygon(0.7em 0, 100% 0, 100% calc(100% - 0.7em), calc(100% - 0.7em) 100%, 0 100%, 0 0.7em);
+.btn3d:active:not(:disabled) {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
 }
 
-.ts-button:disabled {
+@media (hover: hover) {
+  .btn3d:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+}
+
+.btn3d:disabled {
+  filter: grayscale(0.5) opacity(0.7);
   cursor: progress;
-  opacity: 0.6;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ts-button::before {
-    transition: transform 230ms cubic-bezier(0.23, 1, 0.32, 1), clip-path 230ms cubic-bezier(0.23, 1, 0.32, 1);
+.btn3d.big {
+  width: 100%;
+  padding: 18px 22px;
+  font-size: 20px;
+  border-radius: 20px;
+}
+
+.game .btn3d.big::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35);
+}
+
+.btn3d.live::before {
+  border-radius: 3px;
+  animation: rec 1s ease-in-out infinite;
+}
+
+@keyframes rec {
+  50% {
+    box-shadow: 0 0 0 9px rgba(255, 255, 255, 0);
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .ts-button:not(:disabled):hover::before {
-    clip-path: polygon(0 0, calc(100% - 0.7em) 0, 100% 0.7em, 100% 100%, 0.7em 100%, 0 calc(100% - 0.7em));
-  }
+.btn3d.ghost {
+  color: var(--ink);
+  background: var(--cream);
+  border-bottom-color: var(--cream-deep);
+  box-shadow: inset 0 0 0 2px var(--cream-deep);
 }
 
-.ts-button:not(:disabled):active::before {
-  transition-duration: 90ms;
-  transform: scale(0.967);
-}
-
-@media (max-width: 899px) {
-  .stage-side .action .ts-button {
-    flex: 1 1 100%;
-  }
-}
-
-.link {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.22em;
-}
-
-/* ---------- результат ---------- */
+/* ---------- результат в небе ---------- */
 
 .score-head {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 8px;
 }
 
 .versus {
-  font-size: clamp(1.15rem, 1.6vw, 1.5rem);
-  font-weight: 650;
-  color: var(--ink);
-  background: var(--on-field);
-  align-self: flex-start;
-  padding: 0.3em 0.6em;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(6px);
 }
 
 .score {
   display: flex;
-  align-items: flex-end;
-  line-height: 0.82;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 0.9;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 6px 26px rgba(20, 60, 120, 0.35);
 }
 
 .score b {
-  font-size: clamp(7rem, 34vw, 13rem);
-  font-weight: 700;
-  letter-spacing: -0.06em;
+  font-size: clamp(96px, 30vw, 150px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
 }
 
 .score span {
-  font-size: clamp(1.4rem, 5vw, 2.4rem);
-  font-weight: 600;
-  color: var(--on-field-soft);
-  margin: 0 0 0.35em 0.2em;
+  font-size: 20px;
+  font-weight: 700;
+  opacity: 0.85;
 }
 
-.score-cat {
-  margin: 0 0 0.6em auto;
-  align-self: flex-end;
+.stars {
+  display: flex;
+  gap: 6px;
+  font-size: 40px;
+  line-height: 1;
+}
+
+.stars span {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.landed .stars span.on {
+  color: var(--gold);
+  text-shadow: 0 3px 0 #d18a00;
+  animation: star 480ms var(--d) cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes star {
+  from {
+    scale: 0.2;
+    rotate: -40deg;
+  }
 }
 
 .verdict {
-  font-size: clamp(1.6rem, 6vw, 2.6rem);
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: clamp(24px, 6.4vw, 34px);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.02em;
 }
 
 .subs {
   display: flex;
-  gap: 1.6rem;
-  margin: 0.4rem 0 0;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.subs div {
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
 }
 
 .subs dt {
-  font-size: 13px;
-  color: var(--on-field-soft);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.9;
 }
 
 .subs dd {
   margin: 0;
-  font-size: 22px;
-  font-weight: 650;
+  font-size: 20px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- блоки ниже сцены ---------- */
-
-.block {
-  padding-block: clamp(2rem, 5vw, 4rem);
-  max-width: 760px;
+.score-head .verdict,
+.score-head .subs {
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.3s, translate 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (min-width: 900px) {
-  .block {
-    margin-left: calc((100% - 2 * var(--space)) * 0 + 0px);
-  }
+.score-head.landed .verdict,
+.score-head.landed .subs {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.score-head.landed .subs {
+  transition-delay: 80ms;
+}
+
+/* ---------- блоки ниже ---------- */
+
+.block {
+  width: calc(100% - 24px);
+  max-width: 640px;
+  margin: 40px auto 0;
 }
 
 .block h2 {
-  font-size: clamp(1.7rem, 6.4vw, 3rem);
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  margin-bottom: 1rem;
+  font-size: clamp(26px, 6.6vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  margin: 0 4px 14px;
   text-wrap: balance;
 }
 
+/* Слабые звуки — карусель карточек, как «Recognize yourself?» у Oki. */
 .sounds ul {
   list-style: none;
-  padding: 0;
-  margin: 0;
+  margin: 0 -12px;
+  padding: 4px 12px 14px;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 
-.sounds li + li {
-  margin-top: 2px;
+.sounds li {
+  flex: 0 0 min(250px, 72%);
+  scroll-snap-align: start;
 }
 
 .sound {
   width: 100%;
-  display: grid;
-  grid-template-columns: 4.8rem 1fr auto;
-  grid-template-areas: "ipa name score" "ipa go score";
-  align-items: center;
-  column-gap: 14px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   text-align: left;
-  padding: 14px 0;
-  color: var(--on-field);
-  border-top: 1.5px solid rgba(255, 247, 238, 0.35);
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--cream);
+  box-shadow: 0 6px 0 var(--cream-deep);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.sound:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--cream-deep);
+}
+
+.sound.on {
+  background: #fff1e6;
+  box-shadow: 0 6px 0 #ffd2b3, inset 0 0 0 2px var(--orange-2);
 }
 
 .sound .ipa {
-  grid-area: ipa;
-  font-size: 2.3rem;
+  font-size: 46px;
   line-height: 1;
-  white-space: nowrap;
+  color: var(--orange-1);
 }
 
 .ipa {
@@ -510,8 +748,7 @@ p {
 }
 
 .sound-name {
-  grid-area: name;
-  font-weight: 650;
+  font-weight: 800;
   font-size: 18px;
 }
 
@@ -519,35 +756,46 @@ p {
   display: block;
   font-weight: 500;
   font-size: 14px;
-  color: var(--on-field-soft);
-}
-
-.sound-go {
-  grid-area: go;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--muted);
 }
 
 .sound-score {
-  grid-area: score;
-  font-size: 2rem;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.sound.on {
-  color: var(--on-field);
+.sound-score.good {
+  color: var(--good);
+}
+
+.sound-score.mid {
+  color: var(--mid);
+}
+
+.sound-score.bad {
+  color: var(--bad);
+}
+
+.sound-go {
+  margin-top: auto;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(var(--orange-1), var(--orange-2));
+  border-bottom: 3px solid var(--orange-edge);
 }
 
 /* ---------- зеркало ---------- */
 
 .mirror {
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--cream);
+  border-radius: var(--radius);
   padding: 18px;
-  margin: 4px 0 16px;
+  margin-top: 6px;
+  box-shadow: 0 6px 0 var(--cream-deep);
 }
 
 .mirror-head {
@@ -558,21 +806,21 @@ p {
 
 .mirror-head h3 {
   font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-weight: 800;
 }
 
 .icon-btn {
   width: 40px;
   height: 40px;
-  font-size: 18px;
-  font-weight: 700;
+  border-radius: 50%;
+  background: var(--cream-deep);
+  font-weight: 800;
 }
 
 .mirror-grid {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  gap: 8px;
+  gap: 10px;
   margin: 14px 0;
 }
 
@@ -588,13 +836,14 @@ p {
 
 .mirror-pane.target {
   background: #fff;
+  border-radius: 18px;
   padding: 10px;
 }
 
 .mirror-pane figcaption {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-soft);
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .video-wrap {
@@ -602,6 +851,7 @@ p {
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
+  border-radius: 18px;
   background: var(--ink);
 }
 
@@ -623,7 +873,7 @@ p {
   justify-content: center;
   text-align: center;
   padding: 12px;
-  color: var(--paper);
+  color: #fff;
   font-size: 14px;
   font-weight: 600;
 }
@@ -631,7 +881,8 @@ p {
 .meter {
   position: relative;
   height: 44px;
-  background: #e5dccb;
+  border-radius: 14px;
+  background: var(--cream-deep);
   overflow: hidden;
 }
 
@@ -647,7 +898,7 @@ p {
   height: 100%;
   align-items: center;
   padding-inline: 14px;
-  font-weight: 650;
+  font-weight: 800;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
@@ -658,14 +909,21 @@ p {
   margin: 12px 0 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-soft);
+  gap: 6px;
+}
+
+.rules li {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 11px;
 }
 
 .rules li.ok {
   color: var(--good);
+  background: #dff5e8;
 }
 
 .tip {
@@ -676,24 +934,35 @@ p {
 
 .fine {
   font-size: 13px;
-  color: var(--ink-soft);
+  color: var(--muted);
   margin-top: 10px;
   line-height: 1.45;
 }
 
 /* ---------- вызов ---------- */
 
-.share .context {
-  margin-bottom: 1.25rem;
+.share {
+  background: linear-gradient(180deg, #fff3e8, var(--cream));
+  border-radius: var(--radius);
+  padding: 20px 18px;
+  box-shadow: 0 8px 0 var(--cream-deep);
 }
 
-.card {
+.share .context {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.45;
+  margin: -6px 4px 16px;
+}
+
+.share-card {
   display: block;
   width: 100%;
   height: auto;
-  margin-bottom: 1.25rem;
-  box-shadow: 0 24px 40px -28px rgba(70, 14, 0, 0.6);
-  background: var(--field-deep);
+  border-radius: 20px;
+  margin-bottom: 16px;
+  rotate: -1.5deg;
+  box-shadow: 0 16px 30px -16px rgba(20, 50, 90, 0.5);
 }
 
 .name {
@@ -701,73 +970,70 @@ p {
   flex-direction: column;
   gap: 6px;
   font-size: 14px;
-  color: var(--on-field-soft);
-  margin-bottom: 1rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 14px;
 }
 
 .name input {
-  border: 0;
-  border-bottom: 2px solid var(--on-field);
-  background: transparent;
-  padding: 10px 0;
-  font-size: 20px;
+  border: 2px solid var(--cream-deep);
+  background: #fff;
+  border-radius: 16px;
+  padding: 13px 14px;
+  font-size: 17px;
   font-weight: 600;
-  color: var(--on-field);
+  color: var(--ink);
   outline: none;
-  border-radius: 0;
 }
 
-.name input::placeholder {
-  color: var(--on-field-soft);
-  opacity: 0.7;
+.name input:focus {
+  border-color: var(--orange-2);
 }
 
-.share .action .ts-button {
-  flex: 1 1 100%;
-}
-
-@media (min-width: 900px) {
-  .share .action {
-    align-items: flex-start;
-  }
-  .share .action .ts-button {
-    flex: 0 0 auto;
-  }
+.share .action {
+  display: flex;
 }
 
 .share-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 22px;
-  margin-top: 1.25rem;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .share-links a,
 .share-links .link {
-  color: var(--on-field);
-  font-weight: 600;
-  font-size: 16px;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.22em;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  background: #fff;
+  border-radius: 999px;
+  padding: 9px 14px;
+  box-shadow: 0 3px 0 var(--cream-deep);
 }
 
 .again {
   display: flex;
-  gap: 24px;
-  font-size: 16px;
+  gap: 10px;
+}
+
+.again .btn3d {
+  flex: 1;
 }
 
 .toast {
   position: fixed;
-  left: var(--space);
-  right: var(--space);
+  z-index: 30;
+  left: 16px;
+  right: 16px;
   bottom: calc(18px + env(safe-area-inset-bottom));
   max-width: 560px;
   margin: 0 auto;
   background: var(--ink);
-  color: var(--paper);
+  color: #fff;
   padding: 14px 16px;
+  border-radius: 18px;
   font-weight: 600;
   font-size: 15px;
   line-height: 1.4;
@@ -784,125 +1050,41 @@ p {
 
 .foot {
   margin-top: auto;
-  padding-top: 2rem;
+  padding: 40px 20px 24px;
   font-size: 13px;
-  color: var(--on-field-soft);
+  color: var(--muted);
+  text-align: center;
 }
 
-@media (max-width: 420px) {
-  .mirror-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- движение (скилл choreograph): окно ведёт, остальное идёт следом ---------- */
+/* ---------- движение (скилл choreograph): карточка ведёт, текст и кот догоняют ---------- */
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(var(--rise, 18px)) rotate(var(--tilt, 0deg));
+    transform: translateY(var(--rise, 18px));
   }
 }
 
-/* Окно въезжает первым и несёт кота и стикеры; заголовок и действие догоняют. */
-.window-wrap {
-  --rise: 28px;
-  --tilt: -1.5deg;
-  animation: rise 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.hero-text {
+  animation: rise 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.stage-head {
-  animation: rise 520ms 110ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.game {
+  --rise: 34px;
+  animation: rise 640ms 80ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.stage-side {
-  --rise: 10px;
-  animation: rise 520ms 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.hero-cat {
+  animation: cat-in 700ms 160ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-/* Стикеры «прилипают», когда окно уже встало: причина, потом следствие. */
-.sticker {
-  position: absolute;
-  z-index: 2;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 14px;
-  font-weight: 650;
-  padding: 7px 12px;
-  box-shadow: 0 10px 18px -12px rgba(0, 0, 0, 0.7);
-  animation: stick 380ms 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.sticker.s1 {
-  top: -14px;
-  left: 14px;
-  rotate: -5deg;
-}
-
-.sticker.s2 {
-  bottom: -14px;
-  right: 18px;
-  rotate: 4deg;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-@keyframes stick {
+@keyframes cat-in {
   from {
     opacity: 0;
-    scale: 1.35;
+    transform: translateY(60px);
   }
 }
 
-/* Кот выглядывает из-за верхнего края окна. */
-.peek-cat {
-  position: absolute;
-  z-index: 0;
-  top: -58px;
-  right: 22px;
-  width: 92px;
-  transition: translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.window {
-  z-index: 1;
-}
-
-.phase-recording .peek-cat {
-  translate: 0 -10px;
-}
-
-.phase-result .peek-cat {
-  translate: 0 40px;
-}
-
-.cat-eyes {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: blink 4.2s 2.5s infinite;
-}
-
-@keyframes blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
-  }
-}
-
-/* Живая волна микрофона. */
-.wave {
-  display: block;
-  width: 100%;
-  height: 46px;
-  color: var(--field);
-  margin-bottom: 6px;
-}
-
-/* Штамп слов на результате: волна с сокращающимися интервалами. */
 .phase-result .twister .w {
   display: inline-block;
   animation: stamp 420ms var(--d, 0ms) cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -916,8 +1098,7 @@ p {
   }
 }
 
-/* Низкий балл: окно вздрагивает в момент, когда счётчик доехал. */
-.window.shake {
+.game.shake {
   animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
@@ -932,29 +1113,10 @@ p {
   }
 }
 
-/* Вердикт и подбаллы появляются вместе с приземлением счётчика. */
-.score-head .verdict,
-.score-head .subs {
-  opacity: 0;
-  translate: 0 8px;
-  transition: opacity 0.3s, translate 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.score-head.landed .verdict,
-.score-head.landed .subs {
-  opacity: 1;
-  translate: 0 0;
-}
-
-.score-head.landed .subs {
-  transition-delay: 60ms;
-}
-
-/* Конфетти вылетает из окна на высоком балле. */
 .confetti {
   position: absolute;
   left: 50%;
-  top: 40%;
+  top: 30%;
   z-index: 3;
   pointer-events: none;
 }
@@ -963,7 +1125,8 @@ p {
   position: absolute;
   left: 0;
   top: 0;
-  animation: pop 1100ms var(--d) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  border-radius: 2px;
+  animation: pop 1200ms var(--d) cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 @keyframes pop {
@@ -977,6 +1140,21 @@ p {
   100% {
     opacity: 0;
     transform: translate(var(--dx), calc(var(--dy) + 160px)) rotate(var(--rot));
+  }
+}
+
+@media (min-width: 900px) {
+  .hero {
+    min-height: 600px;
+  }
+  .game {
+    padding: 26px 28px 28px;
+  }
+}
+
+@media (max-width: 420px) {
+  .mirror-grid {
+    grid-template-columns: 1fr;
   }
 }
 
