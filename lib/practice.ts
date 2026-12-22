@@ -87,64 +87,20 @@ export function mouthAt(word: Word, p: number): MouthShape {
 export type Heard = { text: string; confidence: number }[];
 
 // Распознаватель пишет числа цифрами, а одинаково звучащие слова — как придётся.
-const SAME: Record<string, string> = { "3": "three", write: "right", rite: "right", wright: "right", read: "red", lite: "light", lo: "low", whine: "wine", vary: "very", rabbit: "rabbits", "rabbit's": "rabbits", kat: "cat" };
+const SAME: Record<string, string> = { "3": "three", write: "right", rite: "right", wright: "right", read: "red", lite: "light", lo: "low", whine: "wine", vary: "very", rabbit: "rabbits", "rabbit's": "rabbits", kat: "cat", hello: "low", halo: "low", spaceship: "ship" };
 const tidy = (s: string) => {
   const x = s.toLowerCase().trim();
   return SAME[x] ?? SAME[normalizeWord(x)] ?? normalizeWord(x);
 };
 
-type Rec = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start(): void;
-  stop(): void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string; confidence: number }>> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-};
-
-/** Слушает одно слово: само останавливается на паузе или через 6 секунд. Пустой ответ значит, что ничего не расслышали. */
-export function hearWord(): { heard: Promise<Heard>; stop: () => void } {
-  const win = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
-  const Ctor = (win.SpeechRecognition ?? win.webkitSpeechRecognition)!;
-  const sr = new Ctor();
-  sr.lang = "en-US";
-  sr.continuous = false;
-  sr.interimResults = false;
-  sr.maxAlternatives = 5;
-  const stop = () => {
-    try {
-      sr.stop();
-    } catch {}
-  };
-  const heard = new Promise<Heard>((resolve, reject) => {
-    let got: Heard = [];
-    let hard: ReturnType<typeof setTimeout>;
-    const soft = setTimeout(() => {
-      stop();
-      // Safari иногда не присылает onend: не ждём его бесконечно.
-      hard = setTimeout(() => resolve(got), 1500);
-    }, 6000);
-    const end = (f: () => void) => {
-      clearTimeout(soft);
-      clearTimeout(hard);
-      f();
-    };
-    sr.onresult = (e) => {
-      got = Array.from(e.results[0], (a) => ({ text: a.transcript, confidence: a.confidence }));
-      stop();
-    };
-    sr.onerror = (e) => {
-      if (/not-allowed|service/.test(e.error)) end(() => reject(new Error("Нет доступа к микрофону. Разреши его в настройках браузера.")));
-      else if (e.error === "network") end(() => reject(new Error("Распознавание речи не отвечает. Проверь интернет.")));
-    };
-    sr.onend = () => end(() => resolve(got));
-    sr.start();
-  });
-  return { heard, stop };
-}
+// Человек читает «Say three again»: слово в середине фразы браузер слышит, а отдельное почти нет (см. listen.ts).
+// «say three again» → «three». Начало и конец распознаватель тоже путает: save, stay, a game.
+const core = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/^\s*(i )?(say|said|same|save|stay|so|they|see|hey|play|safe)\s+/, "")
+    .replace(/\s+(again|a game|the game|a gain)\W*$/, "")
+    .trim();
 
 /* ---------- Разбор попытки ---------- */
 
@@ -167,17 +123,25 @@ export type Attempt = {
 const CEILING = 82;
 
 export function judgeHeard(word: Word, heard: Heard): Pick<Attempt, "voice" | "heard" | "slip" | "clean"> {
-  const first = heard[0]?.text.trim() ?? "";
-  const place = heard.findIndex((h) => h.text.split(/\s+/).some((x) => tidy(x) === word.text));
-  const slip = first.split(/\s+/).map((x) => word.slips[tidy(x)]).find(Boolean);
-  if (place === 0) {
-    const c = heard[0].confidence;
-    // Рядом с верным словом стоял типичный промах: звук был на грани.
-    const near = heard.slice(1, 3).some((h) => word.slips[tidy(h.text)]);
-    return { voice: Math.round(CEILING * (c > 0 ? Math.max(0.8, 0.6 + 0.4 * c) : 0.9) - (near ? 8 : 0)), heard: first, clean: true };
+  const options = heard.map((h) => {
+    const text = core(h.text);
+    return { text, words: text.split(/\s+/).map(tidy) };
+  });
+  const slipIn = (o: { words: string[] }) => o.words.map((x) => word.slips[x]).find(Boolean);
+  // «Say sit» и «say it» звучат одинаково, и распознаватель выбирает второе.
+  const hit = (o: { words: string[] }) => o.words.includes(word.text) || (word.text === "sit" && o.words.join(" ") === "it");
+  const place = options.findIndex(hit);
+  const slipAt = options.findIndex((o) => slipIn(o));
+  const text = options[0]?.text ?? "";
+  // Промах стоит раньше нужного слова: его и было слышно. Если слово идёт следом, звук был на грани.
+  if (slipAt !== -1 && (place === -1 || slipAt < place))
+    return { voice: place === -1 ? 30 : 46, heard: options[slipAt].text, slip: slipIn(options[slipAt]), clean: false };
+  if (place !== -1) {
+    const c = heard[place].confidence;
+    const near = slipAt !== -1 && slipAt <= place + 2;
+    return { voice: Math.round(CEILING * (c > 0.05 ? Math.max(0.8, 0.6 + 0.4 * c) : 0.85) - place * 4 - (near ? 6 : 0)), heard: word.text, clean: true };
   }
-  if (place > 0) return { voice: 56 - place * 4, heard: first, slip, clean: false };
-  return { voice: slip ? 30 : 18, heard: first, slip, clean: false };
+  return { voice: 20, heard: text, clean: false };
 }
 
 export const judgeAzure = (key: SoundKey, a: Assessment): Pick<Attempt, "voice" | "heard" | "slip" | "clean"> => {

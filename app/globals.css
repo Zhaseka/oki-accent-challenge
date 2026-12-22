@@ -2524,6 +2524,47 @@ p {
   font-size: 1.25em;
 }
 
+/* ---------- Запись в тренировке ---------- */
+
+.say-it {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.say-it b {
+  font-size: 22px;
+}
+
+.say-it mark {
+  background: none;
+  color: #b53c00;
+}
+
+.say-it small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hearing {
+  display: grid;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.hearing i {
+  block-size: 10px;
+  border-radius: 5px;
+  background: linear-gradient(var(--good), var(--good)) left / calc(var(--level, 0) * 100%) 100% no-repeat var(--cream-deep);
+}
+
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .confetti {
     display: none;

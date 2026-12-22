@@ -36,8 +36,15 @@ type Status = "loading" | "running" | "no-face" | "denied" | "error";
 
 const checks = (m: ReturnType<typeof matchSound>): MouthCheck[] => m.perRule.map((r) => ({ label: r.rule.label, ok: r.score > 0.85 }));
 
-/** Пока on, камера запоминает кадр, где рот был ближе всего к нужной форме: сам звук длится доли секунды. */
-export type MouthSample = { on: boolean; best: { total: number; rules: MouthCheck[] } | null };
+/** Пока on, камера копит кадры. Потом из них берём тот, где рот ближе всего к нужной форме: сам звук длится доли секунды. */
+export type MouthSample = { on: boolean; frames: { at: number; total: number; rules: MouthCheck[] }[] };
+
+/** Лучший кадр за время слова. Слово стоит в середине фразы, поэтому края, где звучат say и again, отбрасываем. */
+export function bestFrame({ frames }: MouthSample, span?: [number, number]) {
+  const len = span ? span[1] - span[0] : 0;
+  const inside = span ? frames.filter((f) => f.at >= span[0] + len * 0.2 && f.at <= span[0] + len * 0.75) : frames;
+  return (inside.length ? inside : frames).reduce<MouthSample["frames"][number] | null>((a, b) => (a && a.total >= b.total ? a : b), null);
+}
 
 export function MouthCam({ sound, sample }: { sound: Sound; sample: RefObject<MouthSample> }) {
   const { t } = useLang();
@@ -115,7 +122,7 @@ export function MouthCam({ sound, sample }: { sound: Sound; sample: RefObject<Mo
         setMatch(smooth);
         setRules(checks(m));
         const s = sample.current;
-        if (s.on && (!s.best || m.total > s.best.total)) s.best = { total: m.total, rules: checks(m) };
+        if (s.on) s.frames.push({ at: performance.now(), total: m.total, rules: checks(m) });
 
         const color = smooth > 0.8 ? "#1fae6b" : smooth > 0.55 ? "#f2a516" : "#ff5a4f";
         ctx.strokeStyle = color;

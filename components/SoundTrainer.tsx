@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { assessWithAzure, type Source } from "@/lib/assess";
-import { compare, hearWord, judgeAzure, judgeHeard, mouthAt, total, WORDS, type Attempt, type Heard, type Word } from "@/lib/practice";
+import { listen } from "@/lib/listen";
+import { compare, judgeAzure, judgeHeard, mouthAt, total, WORDS, type Attempt, type Heard, type Word } from "@/lib/practice";
 import type { Sound } from "@/lib/sounds";
 import { hush } from "@/lib/voice";
 import { useLang } from "./Lang";
-import { MouthCam, type MouthSample } from "./MouthCam";
+import { bestFrame, MouthCam, type MouthSample } from "./MouthCam";
 import { MouthDiagram } from "./MouthDiagram";
 import { tone } from "./TwisterWords";
 
-type Phase = "idle" | "fast" | "slow" | "listen" | "think";
+// start — микрофон ещё включается, говорить рано: начало слова пропало бы.
+type Phase = "idle" | "fast" | "slow" | "start" | "listen" | "think";
 
 /** Тренировка звука: послушай образец, повтори в микрофон и на камеру, получи разбор и сравнение с прошлой попыткой. */
 export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Source; onClose: () => void }) {
@@ -29,8 +31,13 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
   const [error, setError] = useState<string | null>(null);
   const player = useRef<(() => void) | null>(null);
   const listener = useRef<{ stop: () => void } | null>(null);
-  const sample = useRef<MouthSample>({ on: false, best: null });
+  const sample = useRef<MouthSample>({ on: false, frames: [] });
   const alive = useRef(true);
+  const level = useRef<HTMLElement>(null);
+  const [live, setLive] = useState("");
+  // Последняя запись голоса: послушать себя после образца.
+  const [mine, setMine] = useState<{ id: string; url: string } | null>(null);
+  useEffect(() => () => void (mine && URL.revokeObjectURL(mine.url)), [mine]);
 
   useEffect(() => {
     alive.current = true;
@@ -65,17 +72,31 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
     hush();
     silence();
     setError(null);
-    setPhase("listen");
-    sample.current = { on: true, best: null };
+    setLive("");
+    setMine(null);
+    setPhase(mode === "browser" ? "start" : "listen");
+    sample.current = { on: true, frames: [] };
+    let span: [number, number] | undefined;
     try {
       let judged: Pick<Attempt, "voice" | "heard" | "slip" | "clean">;
-      if (mode === "azure") judged = judgeAzure(sound.key, await assessWithAzure({ id, group: sound.key, words: [{ text: word.text, sounds: [sound.key] }] }));
+      if (mode === "azure") judged = judgeAzure(sound.key, await assessWithAzure({ id, group: sound.key, words: [{ text: "Say", sounds: [] }, { text: word.text, sounds: [sound.key] }, { text: "again", sounds: [] }] }));
       else {
         let heard: Heard;
         if (mode === "browser") {
-          const h = hearWord();
-          listener.current = h;
-          heard = await h.heard;
+          const l = listen({
+            onReady: () => alive.current && setPhase("listen"),
+            onThink: () => alive.current && setPhase("think"),
+            onText: (x) => alive.current && setLive(x),
+            onLevel: (x) => level.current?.style.setProperty("--level", String(x)),
+          });
+          listener.current = l;
+          const take = await l.take;
+          if (!alive.current) return;
+          heard = take.heard;
+          span = take.span;
+          if (take.clip) setMine({ id, url: URL.createObjectURL(take.clip) });
+          if (!heard.length && take.spoke) throw new Error("Голос слышно, а слово не разобрать. Скажи фразу целиком и чуть медленнее.");
+          if (take.spoke === false) throw new Error("Микрофон молчит. Проверь, тот ли микрофон выбран в браузере, и говори ближе к нему.");
         } else {
           await new Promise((r) => setTimeout(r, 1600));
           heard = demoHeard(word, tries.length);
@@ -84,7 +105,7 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
         judged = judgeHeard(word, heard);
       }
       if (!alive.current) return;
-      const best = sample.current.best;
+      const best = bestFrame(sample.current, span);
       const mouth = best ? Math.round(best.total * 100) : null;
       const now: Attempt = { ...judged, word: word.text, mouth, rules: best?.rules ?? [], score: total(judged.voice, mouth), demo: mode === "demo" };
       setLog((l) => ({ ...l, [id]: [...(l[id] ?? []), now] }));
@@ -97,7 +118,12 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
     }
   }
 
-  const busy = phase === "listen";
+  const busy = phase === "start" || phase === "listen" || phase === "think";
+  function stopNow() {
+    setPhase("think");
+    listener.current?.stop();
+  }
+
   const [a, b] = word.at;
 
   return (
@@ -160,15 +186,59 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
       <p className="tip">{t(sound.tip)}</p>
       {sound.self && <p className="self-check">{t("Камера этого не видит, проверь себя: {what}", { what: t(sound.self) })}</p>}
 
-      <button className={busy ? "btn3d big live" : "btn3d big"} onClick={busy ? () => listener.current?.stop() : record} disabled={busy && mode !== "browser"}>
-        {busy ? t("Слушаю и смотрю…") : last ? t("Сказать ещё раз") : t("Сказать «{word}»", { word: word.text })}
+      <p className="say-it">
+        {t("Скажи целиком:")}{" "}
+        <b lang="en">
+          Say <mark>{word.text}</mark> again
+        </b>
+        <small>{t("Отдельное короткое слово браузер не замечает, а внутри фразы слышит.")}</small>
+      </p>
+      <button
+        className={phase === "listen" ? "btn3d big live" : "btn3d big"}
+        onClick={busy ? stopNow : record}
+        disabled={phase === "start" || phase === "think" || (busy && mode !== "browser")}
+      >
+        {phase === "start"
+          ? t("Включаю микрофон…")
+          : phase === "listen"
+            ? t("Говори! Слушаю и смотрю…")
+            : phase === "think"
+              ? t("Разбираю…")
+              : last
+                ? t("Сказать ещё раз")
+                : t("Записать себя")}
       </button>
+      {busy && mode === "browser" && (
+        <div className="hearing" aria-live="polite">
+          <i ref={level} aria-hidden />
+          <span>{live ? <>{t("Слышу:")} <b lang="en">{live}</b></> : phase === "start" ? t("Секунду, ещё не говори") : t("Полоска движется, когда тебя слышно")}</span>
+        </div>
+      )}
       {error && (
         <p className="error" role="alert">
           {t(error)}
         </p>
       )}
 
+      {mine?.id === id && !busy && (
+        <div className="compare">
+          <button className="tool" onClick={() => play(false)}>
+            🔊 {t("Образец")}
+          </button>
+          <button
+            className="tool"
+            onClick={() => {
+              silence();
+              setPhase("idle");
+              const audio = new Audio(mine.url);
+              player.current = () => audio.pause();
+              void audio.play().catch(() => {});
+            }}
+          >
+            🎧 {t("Моя запись")}
+          </button>
+        </div>
+      )}
       {last && !busy && <Feedback key={tries.length + id} sound={sound} tries={tries} onNext={index < words.length - 1 ? () => setPick({ key: sound.key, i: index + 1 }) : undefined} />}
       <p className="fine">{t("Голос проверяет распознавание речи, форму рта — камера по мимике. Это подсказка, а не диагноз. Видео никуда не отправляется.")}</p>
     </div>
