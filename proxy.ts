@@ -20,4 +20,4 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/", "/plan", "/c/:path*"] };
+export const config = { matcher: ["/", "/plan", "/train", "/bonus", "/c/:path*"] };
