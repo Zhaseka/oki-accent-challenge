@@ -17,11 +17,14 @@ import {
 import { encodeChallenge, type ChallengeData } from "@/lib/challenge";
 import { poseFor, verdictFor } from "@/lib/rank";
 import { SOUNDS, type Sound } from "@/lib/sounds";
-import { getTwister, normalizeWord, TWISTERS, type Twister } from "@/lib/twisters";
+import { nativeLikeness, pronunciationBand } from "@/lib/ielts";
+import { LAST, store } from "@/lib/store";
+import { getTwister, GROUPS, nextTwister, normalizeWord, twistersIn, twisterText, type Twister } from "@/lib/twisters";
 import { Confetti } from "./Confetti";
 import { HeroCat } from "./HeroCat";
 import { MicWave } from "./MicWave";
 import { MouthMirror } from "./MouthMirror";
+import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
 
 type Phase = "intro" | "recording" | "analyzing" | "result";
 const MAX_SECONDS = 30;
@@ -30,21 +33,6 @@ const SOURCE_LABEL: Record<Source, string> = {
   azure: "Оценка по звукам: Azure Pronunciation Assessment",
   browser: "Оценка по словам: распознавание речи в браузере",
   demo: "Демо-режим: браузер не распознаёт речь, результат примерный",
-};
-
-const store = {
-  get(k: string) {
-    try {
-      return localStorage.getItem(k) ?? "";
-    } catch {
-      return "";
-    }
-  },
-  set(k: string, v: string) {
-    try {
-      localStorage.setItem(k, v);
-    } catch {}
-  },
 };
 
 const tone = (x: number) => (x >= 80 ? "good" : x >= 60 ? "mid" : "bad");
@@ -61,15 +49,21 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
   const micLevel = useRef(0);
   // Балл «приземлился», когда счётчик дошёл до конца: на этот момент завязаны конфетти и тряска окна.
   const [landed, setLanded] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [clip, setClip] = useState<Clip | null>(null);
 
   useEffect(() => {
-    const forceDemo = new URLSearchParams(location.search).has("demo");
+    const params = new URLSearchParams(location.search);
+    const forceDemo = params.has("demo");
+    const wanted = params.get("t");
     (async () => {
+      // Задания из плана ведут сразу на нужную фразу: /?t=wv2.
+      if (wanted && !challenge) setTwister(getTwister(wanted));
       if (forceDemo) return setMode("demo");
       if (await azureAvailable()) return setMode("azure");
       setMode(browserSpeechAvailable() ? "browser" : "demo");
     })();
-  }, []);
+  }, [challenge]);
 
   // Таймер записи и автостоп на 30 секундах.
   useEffect(() => {
@@ -90,6 +84,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     setResult(null);
     setSeconds(0);
     setLanded(false);
+    setClip(null);
     setPhase("recording");
     try {
       if (mode === "azure") return show(await assessWithAzure(twister));
@@ -118,9 +113,15 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
     }
   }
 
+  function retry() {
+    setClip(null);
+    setPhase("intro");
+  }
+
   function show(r: Assessment) {
     setResult(r);
     setPhase("result");
+    if (r.source !== "demo") store.set(LAST, JSON.stringify({ score: r.score, weak: worstSounds(r).map((x) => x.key) }));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -209,10 +210,10 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
       <section className={`card game${landed && result && result.score < 60 ? " shake" : ""}`} aria-live="polite">
         {landed && result && result.score >= 80 && <Confetti />}
         {phase === "intro" && !challenge && (
-          <div className="tabs" role="radiogroup" aria-label="Фраза">
-            {TWISTERS.map((t) => (
-              <button key={t.id} role="radio" aria-checked={t.id === twister.id} onClick={() => setTwister(t)}>
-                {t.label}
+          <div className="tabs" role="radiogroup" aria-label="Тема фразы">
+            {GROUPS.map((g) => (
+              <button key={g.id} role="radio" aria-checked={g.id === twister.group} onClick={() => setTwister(twistersIn(g.id)[0])}>
+                {g.label}
               </button>
             ))}
           </div>
@@ -220,11 +221,25 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         <TwisterWords twister={twister} said={recording ? said : undefined} result={phase === "result" ? result : null} />
 
         {phase === "intro" && (
-          <ul className="chips">
-            <li>⏱ 30 секунд</li>
-            <li>🎙 Нужен микрофон</li>
-            <li>🙈 Без регистрации</li>
-          </ul>
+          <div className="tools">
+            {!challenge && (
+              <button className="tool" onClick={() => setTwister(nextTwister(twister))}>
+                🔀 Другая фраза
+              </button>
+            )}
+            <button className="tool" role="switch" aria-checked={camera} onClick={() => setCamera(!camera)}>
+              🎥 {camera ? "Снимаю" : "Снять себя"}
+            </button>
+          </div>
+        )}
+        {/* Камера живёт до готового ролика: последние секунды на нём занимает плашка с баллом. */}
+        {camera && !clip && (
+          <SelfieCam
+            phase={phase === "intro" ? "preview" : phase === "result" ? "stamp" : "rec"}
+            caption={twisterText(twister)}
+            stamp={result ? { big: String(result.score), small: verdictFor(result.score), pose: poseFor(result.score) } : null}
+            onClip={setClip}
+          />
         )}
         {phase === "recording" && <MicWave level={micLevel} simulate={mode === "demo"} />}
         {recording && (
@@ -249,6 +264,11 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
             {challenge ? "Принять вызов" : "Записать"}
           </button>
         )}
+        {phase === "intro" && !challenge && (
+          <Link className="to-plan" href="/plan">
+            Узнать свой балл IELTS Speaking →
+          </Link>
+        )}
         {phase === "recording" && mode === "browser" && (
           <button className="btn3d big live" onClick={finish}>
             Готово
@@ -258,7 +278,9 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
         {phase === "recording" && mode === "demo" && <p className="hint">Демо-режим: результат через пару секунд</p>}
       </section>
 
-      {phase === "result" && result && <After result={result} twister={twister} onRetry={() => setPhase("intro")} />}
+      {phase === "result" && result && clip && <ClipCard clip={clip} text={`Мой акцент в английском: ${result.score}/100. Побьёшь?`} />}
+      {phase === "result" && result && <Ielts result={result} />}
+      {phase === "result" && result && <After result={result} twister={twister} onRetry={retry} />}
 
       <footer className="foot">{mode ? SOURCE_LABEL[result?.source ?? mode] : " "}</footer>
     </main>
@@ -357,6 +379,33 @@ function ScoreHead({ result, challenge, onLanded }: { result: Assessment; challe
         </div>
       </dl>
     </div>
+  );
+}
+
+/* ---------- Тот же результат в шкале IELTS и мостик к плану ---------- */
+
+function Ielts({ result }: { result: Assessment }) {
+  const band = pronunciationBand(result.score);
+  const native = nativeLikeness(result.accuracy, result.fluency);
+  return (
+    <section className="block ielts">
+      <div className="ielts-nums">
+        <div>
+          <b>{band.toFixed(1)}</b>
+          <span>IELTS, произношение</span>
+        </div>
+        <div>
+          <b>{native}%</b>
+          <span>похоже на носителя</span>
+        </div>
+      </div>
+      <p className="context">
+        Это ориентир по одной фразе. Ответь на настоящий вопрос из Part 1, и Оки оценит всю речь и составит план{band < 7 ? " до 7.0" : ""}.
+      </p>
+      <Link className="btn3d big" href="/plan">
+        Получить свой план
+      </Link>
+    </section>
   );
 }
 
