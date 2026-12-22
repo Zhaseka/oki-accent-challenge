@@ -187,7 +187,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
       : phase === "result" && landed && result
         ? result.score >= 72
           ? "wow"
-          : result.score >= 50
+          : result.score >= 55
             ? "good"
             : "retry"
         : undefined;
