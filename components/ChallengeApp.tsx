@@ -23,10 +23,11 @@ import { LINES, type LineId } from "@/lib/voice";
 import { Confetti } from "./Confetti";
 import { LangSwitch, useLang } from "./Lang";
 import { MicWave } from "./MicWave";
-import { MouthMirror } from "./MouthMirror";
 import { Oki } from "./Oki";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
+import { Leaderboard } from "./Leaderboard";
 import { Share } from "./Share";
+import { SoundTrainer } from "./SoundTrainer";
 import { tone, TwisterWords } from "./TwisterWords";
 
 // Пока человек решается, кот сам зазывает. После последней реплики больше не пристаёт.
@@ -346,7 +347,8 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
       {phase === "result" && result && clip && <ClipCard clip={clip} text={t("Мой английский звучит на {level}. Побьёшь?", { level: levelFor(result.score) })} />}
       {phase === "result" && result && <Share score={result.score} level={levelFor(result.score)} twisterId={twister.id} weakKey={worstSounds(result)[0]?.key} />}
       {phase === "result" && result && <LevelCard result={result} />}
-      {phase === "result" && result && <Sounds result={result} />}
+      {phase === "result" && result && <Sounds result={result} mode={mode ?? "demo"} />}
+      {(phase === "result" || (phase === "intro" && !challenge)) && <Leaderboard score={phase === "result" ? result?.score : undefined} />}
       {phase === "result" && (
         <section className="block again">
           <button className="btn3d ghost" onClick={retry}>
@@ -457,9 +459,9 @@ function LevelCard({ result }: { result: Assessment }) {
   );
 }
 
-/* ---------- Слабые звуки и зеркало ---------- */
+/* ---------- Слабые звуки и тренировка ---------- */
 
-function Sounds({ result }: { result: Assessment }) {
+function Sounds({ result, mode }: { result: Assessment; mode: Source }) {
   const { t } = useLang();
   const weak = worstSounds(result);
   const [practice, setPractice] = useState<Sound | null>(null);
@@ -486,7 +488,7 @@ function Sounds({ result }: { result: Assessment }) {
           );
         })}
       </ul>
-      {practice && <MouthMirror sound={practice} onClose={() => setPractice(null)} />}
+      {practice && <SoundTrainer sound={practice} mode={mode} onClose={() => setPractice(null)} />}
     </section>
   );
 }

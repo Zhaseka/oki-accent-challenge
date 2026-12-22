@@ -830,7 +830,7 @@ p {
 }
 
 /* Слабые звуки — карусель карточек, как «Recognize yourself?» у Oki. */
-.sounds ul {
+.sounds > ul {
   list-style: none;
   margin: 0 -12px;
   padding: 4px 12px 14px;
@@ -841,8 +841,8 @@ p {
   scrollbar-width: none;
 }
 
-.sounds li {
-  flex: 0 0 min(250px, 72%);
+.sounds > ul > li {
+  flex: 1 0 min(190px, 72%);
   scroll-snap-align: start;
 }
 
@@ -2042,6 +2042,387 @@ p {
   background: #fff;
   font-size: 16px;
   line-height: 1.45;
+}
+
+/* ---------- тренировка звука ---------- */
+
+.trainer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trainer .tip,
+.trainer .fine,
+.trainer .mirror-grid {
+  margin: 0;
+}
+
+.sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.sample b {
+  font-size: clamp(40px, 11vw, 60px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.sample mark {
+  background: none;
+  color: var(--orange-1);
+}
+
+.sample .ipa {
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.trainer .tool[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--orange-2);
+}
+
+.trainer .mirror-grid {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+
+.trainer .video-wrap,
+.trainer .mirror-pane.target {
+  aspect-ratio: 1;
+}
+
+.trainer .mirror-pane.target svg {
+  width: 100%;
+  height: auto;
+}
+
+.trainer .mirror-pane .rules {
+  margin: 0;
+  justify-content: center;
+}
+
+.cam-meter {
+  position: absolute;
+  inset: auto 10px 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  overflow: hidden;
+}
+
+.cam-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: inline-size 0.15s linear, background-color 0.3s;
+}
+
+.self-check {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.feedback {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  background: #fff;
+  animation: rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.feedback header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.feedback header strong {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.feedback .good {
+  color: var(--good);
+}
+
+.feedback .mid {
+  color: var(--mid);
+}
+
+.feedback .bad {
+  color: var(--bad);
+}
+
+.feedback header p {
+  flex: 1;
+  min-width: 0;
+}
+
+.feedback header b {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.feedback header small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Столбики попыток: видно, растёт ли балл. */
+.feedback header ol {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback header li {
+  width: 12px;
+  border-radius: 5px;
+  background: currentColor;
+}
+
+.feedback header li:not(:last-child) {
+  opacity: 0.4;
+}
+
+.feedback header li span {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.fb h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.fb ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fb li {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 10px 12px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+
+.fb.good li {
+  background: #e7f7ee;
+}
+
+.fb.bad li {
+  background: #ffeee6;
+}
+
+.fb em {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.fb .up {
+  background: var(--good);
+}
+
+.fb .down {
+  background: var(--mid);
+}
+
+.demo-tag {
+  justify-self: start;
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffe6d3;
+  color: #a63700;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---------- лидерборд ---------- */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--cream);
+  box-shadow: 0 8px 0 var(--cream-deep);
+}
+
+.board ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+}
+
+.board li + li:not(.me):not(.me + li) {
+  box-shadow: 0 -1px 0 var(--cream-deep);
+}
+
+.board .me {
+  background: linear-gradient(var(--orange-1), var(--orange-2));
+  color: #fff;
+}
+
+.board .place {
+  flex: 0 0 34px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.board li:nth-child(-n + 3) .place {
+  font-size: 27px;
+}
+
+.board .who {
+  flex: 1;
+  min-width: 0;
+}
+
+.board .who b {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.board .who small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.board .me small {
+  color: #fff;
+}
+
+.board strong {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-cta {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.board-cta b {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.board-cta a {
+  text-decoration: none;
+  text-align: center;
+}
+
+/* ---------- бонус: таймер, колесо, скидка ---------- */
+
+.countdown {
+  flex: 1;
+  text-align: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown.hurry {
+  color: #ffe27a;
+}
+
+.wheel {
+  position: relative;
+  width: min(100%, 340px);
+  margin: 6px auto 0;
+}
+
+.wheel svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
+  box-shadow: 0 8px 0 var(--cream-deep);
+}
+
+.wheel text {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.wheel > i {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  translate: -50% 0;
+  border: 15px solid transparent;
+  border-top: 28px solid var(--ink);
+  border-bottom: 0;
+}
+
+.deal {
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: #fff0c9;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.deal b {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.deal time {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

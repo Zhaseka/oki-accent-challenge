@@ -17,10 +17,10 @@ export const MINUTES = [
   { m: 45, icon: "⚡", label: "Интенсивно" },
 ];
 
-// Цены с okilang.app на 22 декабря 2026 года.
+// Цены с okilang.app на 22 декабря 2026 года. half — цена со скидкой −50% из демо-колеса, у Oki такой скидки нет.
 export const PRICES = {
-  monthly: { label: "Ежемесячно", perMonth: "$10", total: "$10 в месяц" },
-  yearly: { label: "Годовой", perMonth: "$7.33", total: "$88 в год" },
+  monthly: { label: "Ежемесячно", perMonth: "$10", total: "$10 в месяц", half: { perMonth: "$5", total: "$5 в месяц" } },
+  yearly: { label: "Годовой", perMonth: "$7.33", total: "$88 в год", half: { perMonth: "$3.67", total: "$44 в год" } },
 };
 
 // Ориентир: около 30 часов разговорной практики на следующий уровень произношения. Это допущение демо.

@@ -4,7 +4,7 @@
 
 export type SoundKey = "th" | "r" | "l" | "w" | "v" | "ae" | "ee" | "ih";
 
-export type Feature = "jawOpen" | "pucker" | "funnel" | "smile" | "stretch" | "rollLower" | "tongueOut";
+export type Feature = "jawOpen" | "pucker" | "funnel" | "smile" | "stretch" | "rollLower";
 
 export type Rule = { feature: Feature; min: number; max: number; label: string };
 
@@ -19,6 +19,8 @@ export type MouthShape = {
 
 export type Sound = {
   key: SoundKey;
+  /** То, чего камера не видит: MediaPipe не отслеживает язык и голос. Проверяет сам человек. */
+  self?: string;
   ipa: string;
   example: string;
   title: string;
@@ -33,10 +35,10 @@ export const SOUNDS: Record<SoundKey, Sound> = {
     ipa: "θ",
     example: "three",
     title: "Звук th",
+    self: "язык между зубами",
     tip: "Кончик языка между зубами, мягко выдыхай. Не «с» и не «ф».",
     rules: [
       { feature: "jawOpen", min: 0.06, max: 0.35, label: "рот приоткрыт" },
-      { feature: "tongueOut", min: 0.04, max: 1, label: "язык между зубами" },
       { feature: "pucker", min: 0, max: 0.25, label: "губы не трубочкой" },
     ],
     shape: { width: 0.7, open: 0.3, round: 0.1, teeth: "both", tongue: "between" },
@@ -46,6 +48,7 @@ export const SOUNDS: Record<SoundKey, Sound> = {
     ipa: "r",
     example: "rarely",
     title: "Английский r",
+    self: "язык ничего не касается",
     tip: "Губы чуть вперёд и округлены, язык ничего не касается. Не рычи, как в русском «р».",
     rules: [
       { feature: "pucker", min: 0.2, max: 0.75, label: "губы вперёд" },
@@ -59,6 +62,7 @@ export const SOUNDS: Record<SoundKey, Sound> = {
     ipa: "l",
     example: "leave",
     title: "Светлый l",
+    self: "кончик языка за верхними зубами",
     tip: "Рот приоткрыт, кончик языка упирается в бугорок за верхними зубами.",
     rules: [
       { feature: "jawOpen", min: 0.12, max: 0.45, label: "рот приоткрыт" },
@@ -84,6 +88,7 @@ export const SOUNDS: Record<SoundKey, Sound> = {
     ipa: "v",
     example: "valley",
     title: "Звук v",
+    self: "горло вибрирует",
     tip: "Верхние зубы легко касаются нижней губы, голос звучит. Губы не вытягивай.",
     rules: [
       { feature: "rollLower", min: 0.15, max: 1, label: "нижняя губа под зубами" },
@@ -158,7 +163,6 @@ export function featuresFrom(categories: Blendshape[]): Record<Feature, number> 
     smile: avg("mouthSmileLeft", "mouthSmileRight"),
     stretch: avg("mouthStretchLeft", "mouthStretchRight"),
     rollLower: b.mouthRollLower ?? 0,
-    tongueOut: b.tongueOut ?? 0,
   };
 }
 

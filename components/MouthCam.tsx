@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
+import type { MouthCheck } from "@/lib/practice";
 import { featuresFrom, matchSound, type Sound } from "@/lib/sounds";
 import { useLang } from "./Lang";
-import { MouthDiagram } from "./MouthDiagram";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
 const MODEL =
@@ -34,15 +34,18 @@ function loadLandmarker() {
 
 type Status = "loading" | "running" | "no-face" | "denied" | "error";
 
-export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => void }) {
+const checks = (m: ReturnType<typeof matchSound>): MouthCheck[] => m.perRule.map((r) => ({ label: r.rule.label, ok: r.score > 0.85 }));
+
+/** Пока on, камера запоминает кадр, где рот был ближе всего к нужной форме: сам звук длится доли секунды. */
+export type MouthSample = { on: boolean; best: { total: number; rules: MouthCheck[] } | null };
+
+export function MouthCam({ sound, sample }: { sound: Sound; sample: RefObject<MouthSample> }) {
   const { t } = useLang();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [match, setMatch] = useState(0);
   const [rules, setRules] = useState<{ label: string; ok: boolean }[]>([]);
-  const [nailedKey, setNailedKey] = useState<string | null>(null);
-  const nailed = nailedKey === sound.key;
   const soundRef = useRef(sound);
 
   useEffect(() => {
@@ -55,7 +58,6 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
     let cancelled = false;
     let lastRun = 0;
     let smooth = 0;
-    let holdSince = 0;
 
     (async () => {
       try {
@@ -67,7 +69,8 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
         if (!cancelled) setStatus("denied");
         return;
       }
-      const video = videoRef.current!;
+      const video = videoRef.current;
+      if (cancelled || !video) return stream.getTracks().forEach((x) => x.stop());
       video.srcObject = stream;
       await video.play().catch(() => {});
 
@@ -88,7 +91,8 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
         if (now - lastRun < 66 || video.readyState < 2) return;
         lastRun = now;
         const res = lm.detectForVideo(video, now);
-        const canvas = canvasRef.current!;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
         const ctx = canvas.getContext("2d")!;
         if (canvas.width !== video.videoWidth) {
           canvas.width = video.videoWidth;
@@ -109,11 +113,9 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
         const m = matchSound(soundRef.current, featuresFrom(shapes));
         smooth = smooth * 0.6 + m.total * 0.4;
         setMatch(smooth);
-        setRules(m.perRule.map((r) => ({ label: r.rule.label, ok: r.score > 0.85 })));
-        if (smooth > 0.8) {
-          holdSince ||= now;
-          if (now - holdSince > 700) setNailedKey(soundRef.current.key);
-        } else holdSince = 0;
+        setRules(checks(m));
+        const s = sample.current;
+        if (s.on && (!s.best || m.total > s.best.total)) s.best = { total: m.total, rules: checks(m) };
 
         const color = smooth > 0.8 ? "#1fae6b" : smooth > 0.55 ? "#f2a516" : "#ff5a4f";
         ctx.strokeStyle = color;
@@ -136,56 +138,41 @@ export function MouthMirror({ sound, onClose }: { sound: Sound; onClose: () => v
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [sample]);
 
   const pct = Math.round(match * 100);
 
+  const live = rules.length === sound.rules.length ? rules : sound.rules.map((r) => ({ label: r.label, ok: false }));
+
   return (
-    <div className="mirror">
-      <div className="mirror-head">
-        <h3>
-          {t("Поставь рот для")} <span className="ipa">/{sound.ipa}/</span>
-        </h3>
-        <button className="icon-btn" onClick={onClose} aria-label={t("Закрыть зеркало")}>
-          ✕
-        </button>
-      </div>
-
-      <div className="mirror-grid">
-        <figure className="mirror-pane">
-          <div className="video-wrap">
-            <video ref={videoRef} playsInline muted />
-            <canvas ref={canvasRef} />
-            {status !== "running" && (
-              <div className="video-msg">
-                {status === "loading" && t("Включаем камеру…")}
-                {status === "no-face" && t("Не видим лицо. Подвинься ближе к камере")}
-                {status === "denied" && t("Нет доступа к камере. Разреши его в настройках браузера")}
-                {status === "error" && t("Не удалось загрузить модель лица. Проверь интернет")}
-              </div>
-            )}
+    <figure className="mirror-pane">
+      <div className="video-wrap">
+        <video ref={videoRef} playsInline muted />
+        <canvas ref={canvasRef} />
+        {status !== "running" && (
+          <div className="video-msg">
+            {status === "loading" && t("Включаем камеру…")}
+            {status === "no-face" && t("Не видим лицо. Подвинься ближе к камере")}
+            {status === "denied" && t("Камера выключена. Можно тренироваться и на слух")}
+            {status === "error" && t("Не удалось загрузить модель лица. Проверь интернет")}
           </div>
-          <figcaption>{t("Ты")}</figcaption>
-        </figure>
-        <figure className="mirror-pane target">
-          <MouthDiagram shape={sound.shape} size={150} />
-          <figcaption>{t("Как надо")}</figcaption>
-        </figure>
+        )}
+        {status === "running" && (
+          <div className="cam-meter" role="img" aria-label={t("Совпадение {n}%", { n: pct })}>
+            <i style={{ inlineSize: `${pct}%`, background: pct > 80 ? "#1fae6b" : pct > 55 ? "#f2a516" : "#ff5a4f" }} />
+          </div>
+        )}
       </div>
-
-      <div className="meter" aria-label={t("Совпадение {n}%", { n: pct })}>
-        <div className="meter-fill" style={{ width: `${pct}%`, background: pct > 80 ? "var(--good)" : pct > 55 ? "var(--mid)" : "var(--bad)" }} />
-        <span>{nailed ? t("Есть! Теперь скажи «{word}»", { word: sound.example }) : t("Совпадение {n}%", { n: pct })}</span>
-      </div>
-      <ul className="rules">
-        {(rules.length ? rules : sound.rules.map((r) => ({ label: r.label, ok: false }))).map((r) => (
-          <li key={r.label} className={r.ok ? "ok" : ""}>
-            {r.ok ? "✓" : "○"} {t(r.label)}
-          </li>
-        ))}
-      </ul>
-      <p className="tip">{t(sound.tip)}</p>
-      <p className="fine">{t("Форма рта оценивается эвристикой по 52 точкам мимики MediaPipe. Это подсказка, а не чтение по губам.")}</p>
-    </div>
+      <figcaption>{t("Ты")}</figcaption>
+      {status === "running" && (
+        <ul className="rules">
+          {live.map((r) => (
+            <li key={r.label} className={r.ok ? "ok" : ""}>
+              {r.ok ? "✓" : "○"} {t(r.label)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </figure>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   assessWithAzure,
   azureAvailable,
@@ -15,7 +15,7 @@ import {
 } from "@/lib/assess";
 import { combine, LEVEL_TEXT, LEVELS, type Level, type TestResult } from "@/lib/level";
 import { dateText } from "@/lib/i18n";
-import { buildPlan, MINUTES, PRICES, PURPOSES, targetsFor, type Purpose } from "@/lib/plan";
+import { buildPlan, MINUTES, PURPOSES, targetsFor, type Purpose } from "@/lib/plan";
 import { poseFor, type Pose } from "@/lib/rank";
 import { SOUNDS } from "@/lib/sounds";
 import { readJson, store } from "@/lib/store";
@@ -23,7 +23,8 @@ import { LINES } from "@/lib/voice";
 import { normalizeWord, TEST, twisterText } from "@/lib/twisters";
 import { LangSwitch, useLang } from "./Lang";
 import { MicWave } from "./MicWave";
-import { Oki } from "./Oki";
+import { Card, Fine, Say } from "./Flow";
+import { Pay } from "./Pay";
 import { ClipCard, SelfieCam, type Clip } from "./SelfieCam";
 import { Share } from "./Share";
 import { TwisterWords } from "./TwisterWords";
@@ -493,7 +494,16 @@ export function PlanFlow() {
           </>
         )}
 
-        {step === "pay" && plan && <Pay name={name} next={plan.next} keep={plan.next === result?.level} date={dateText(plan.nextDate, lang)} minutes={minutes!} onDone={() => go("done")} />}
+        {step === "pay" && plan && (
+          <Pay
+            say={
+              plan.next === result?.level
+                ? t("{name}, держим {next}! Хватит {n} минут в день", { name, next: plan.next, n: minutes! })
+                : t("{name}, твой следующий уровень — {next}. {n} минут в день, ориентир {date}", { name, next: plan.next, n: minutes!, date: dateText(plan.nextDate, lang) })
+            }
+            onDone={() => go("done")}
+          />
+        )}
 
         {step === "done" && plan && (
           <>
@@ -518,75 +528,7 @@ export function PlanFlow() {
   );
 }
 
-/* ---------- Подписка: цены Oki, оплата в демо не подключена ---------- */
-
-function Pay({ name, next, keep, date, minutes, onDone }: { name: string; next: Level; keep: boolean; date: string; minutes: number; onDone: () => void }) {
-  const { t } = useLang();
-  const [plan, setPlan] = useState<"yearly" | "monthly">("yearly");
-  const [tapped, setTapped] = useState(false);
-  return (
-    <>
-      <Say pose="joy">
-        {keep ? t("{name}, держим {next}! Хватит {n} минут в день", { name, next, n: minutes }) : t("{name}, твой следующий уровень — {next}. {n} минут в день, ориентир {date}", { name, next, n: minutes, date })}
-      </Say>
-      <Card>
-        <h1>Oki Premium</h1>
-        <ul className="promise check">
-          <li>{t("Разговоры с Оки без лимита")}</li>
-          <li>{t("Весь план и новый замер уровня каждый месяц")}</li>
-          <li>{t("Разбор всех слабых звуков с камерой")}</li>
-        </ul>
-        <div className="prices" role="radiogroup" aria-label={t("Тариф")}>
-          {(["yearly", "monthly"] as const).map((id) => (
-            <button key={id} role="radio" aria-checked={plan === id} onClick={() => setPlan(id)}>
-              <span>
-                <b>{t(PRICES[id].label)}</b>
-                <small>{t(PRICES[id].total)}</small>
-              </span>
-              <strong>
-                {PRICES[id].perMonth}
-                <small> {t("/ мес")}</small>
-              </strong>
-              {id === "yearly" && <em>{t("Выгодно")}</em>}
-            </button>
-          ))}
-        </div>
-        {tapped ? (
-          <div className="notice" role="status">
-            <b>{t("Здесь откроется оплата")}</b>
-            <p>{t("В демо она не подключена: деньги не списываются, данные карты мы не спрашиваем.")}</p>
-            <button className="btn3d big" onClick={onDone}>
-              {t("Продолжить")}
-            </button>
-          </div>
-        ) : (
-          <>
-            <button className="btn3d big" onClick={() => setTapped(true)}>
-              {t("Оформить: {price}", { price: t(PRICES[plan].total) })}
-            </button>
-            <button className="btn3d ghost" onClick={onDone}>
-              {t("Пока бесплатно")}
-            </button>
-          </>
-        )}
-        <Fine>{t("Подписка продлевается автоматически, отменить можно в любой момент. Цены с сайта okilang.app.")}</Fine>
-      </Card>
-    </>
-  );
-}
-
 /* ---------- Кирпичики ---------- */
-
-function Say({ big, children, ...oki }: { big?: boolean; children: string } & Omit<ComponentProps<typeof Oki>, "text">) {
-  return (
-    <div className={big ? "say big" : "say"}>
-      <Oki text={children} {...oki} />
-    </div>
-  );
-}
-
-const Card = ({ children }: { children: ReactNode }) => <section className="card flow-card">{children}</section>;
-const Fine = ({ children }: { children: ReactNode }) => <p className="fine">{children}</p>;
 
 function Pick({ say, pose, children }: { say: string; pose: Pose; children: ReactNode }) {
   return (
