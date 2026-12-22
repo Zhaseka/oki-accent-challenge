@@ -60,7 +60,7 @@ export function Share({
   async function copy() {
     try {
       await navigator.clipboard.writeText(`${text} ${url}`);
-      setToast("Ссылка скопирована. Отправь другу");
+      setToast(t("Ссылка скопирована. Отправь другу"));
     } catch {
       setToast(url);
     }
