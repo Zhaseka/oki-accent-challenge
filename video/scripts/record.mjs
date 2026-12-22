@@ -1,5 +1,5 @@
 // Покадровая «запись экрана» боевого демо для ролика.
-// Часы страницы подменены (page.clock), поэтому JS-анимации (счётчик, таймер) идут ровно по 1/30 секунды,
+// Часы страницы подменены (page.clock), CSS-анимации двигаются вручную: всё идёт ровно по 1/30 секунды,
 // а каждый кадр — скриншот в двойном разрешении. Интерфейс и оценка настоящие; голос подставляется скриптом
 // (фейковый SpeechRecognition). Камера в headless недоступна, поэтому зеркало в запись не попадает.
 import { chromium } from "playwright";
@@ -12,6 +12,8 @@ mkdirSync(SHOTS, { recursive: true });
 
 const ME = { name: "Алия", words: "free while rabbit barely really live a volley".split(" ") };
 const FRIEND = { name: "Дана", words: "three wild rabbits very rarely leave the valley".split(" ") };
+// Версия карточки в адресе: та же, что в приложении, иначе CDN отдаст старую картинку.
+const CARD_V = 5;
 const VW = 390;
 const VH = 844;
 const STEP = 1000 / 30;
@@ -55,8 +57,11 @@ async function take(name, url, run) {
   });
   await ctx.addInitScript(fakeSpeech);
   const page = await ctx.newPage();
-  await page.clock.install();
+  const t0 = new Date("2026-12-22T12:00:00Z").getTime();
+  await page.clock.install({ time: t0 });
   await page.goto(url, { waitUntil: "load" });
+  // Без паузы часы идут ещё и сами, и сайт видит вдвое более медленную речь.
+  await page.clock.pauseAt(t0 + 60_000);
 
   const dir = `${OUT}${name}/`;
   rmSync(dir, { recursive: true, force: true });
@@ -69,6 +74,21 @@ async function take(name, url, run) {
   const hold = async (ms) => {
     for (let i = 0; i < Math.round(ms / STEP); i++) {
       await page.clock.runFor(STEP);
+      // CSS-анимации и переходы живут по реальным часам: ставим их на паузу и двигаем вручную на тот же шаг.
+      await page.evaluate((dt) => {
+        window.__seen ??= new WeakSet();
+        for (const a of document.getAnimations()) {
+          if (!window.__seen.has(a)) {
+            window.__seen.add(a);
+            a.pause();
+            a.currentTime = 0;
+            continue;
+          }
+          const t = Number(a.currentTime) + dt;
+          if (t >= a.effect.getComputedTiming().endTime) a.finish();
+          else a.currentTime = t;
+        }
+      }, STEP);
       const file = `${String(frames.length).padStart(4, "0")}.jpg`;
       await page.screenshot({ path: dir + file, type: "jpeg", quality: 86 });
       frames.push(`rec/${name}/${file}`);
@@ -83,7 +103,7 @@ async function take(name, url, run) {
   const scrollTo = async (sel, ms = 700) => {
     const [from, to] = await page.evaluate((s) => {
       const el = document.querySelector(s);
-      return [scrollY, Math.min(el.getBoundingClientRect().top + scrollY - 12, document.documentElement.scrollHeight - innerHeight)];
+      return [scrollY, Math.min(el.getBoundingClientRect().top + scrollY - 96, document.documentElement.scrollHeight - innerHeight)];
     }, sel);
     const n = Math.round(ms / STEP);
     for (let i = 1; i <= n; i++) {
@@ -103,19 +123,23 @@ async function take(name, url, run) {
 async function speak({ page, hold, mark }, words) {
   for (const w of words) {
     await page.evaluate((x) => window.__emit(x), w);
-    await hold(330);
+    // Обычный темп речи, около 2,5 слова в секунду: на другом темпе оценка беглости падает.
+    await hold(400);
   }
-  await mark("done-tap", ".stage-side .ts-button");
-  await page.locator(".stage-side .ts-button").click();
+  await mark("done-tap", ".game .btn3d.big");
+  await page.locator(".game .btn3d.big").click();
 }
 
 /* ---------- Я ---------- */
+// Обе стороны снимаются одновременно, поэтому ссылку подруги собираем заранее из ожидаемого балла
+// (в озвучке звучит «пятьдесят») и после съёмки сверяем с настоящей.
+const expected = Buffer.from(JSON.stringify({ n: ME.name, s: 50, t: "mix", w: "th" })).toString("base64url");
 let code = "";
-await take("me", BASE, async (k) => {
+const meTake = take("me", BASE, async (k) => {
   const { page, hold, mark, scrollTo } = k;
   await hold(1200);
-  await mark("record-tap", ".stage-side .ts-button");
-  await page.locator(".stage-side .ts-button").click();
+  await mark("record-tap", ".game .btn3d.big");
+  await page.locator(".game .btn3d.big").click();
   await hold(500);
   await mark("speak");
   await speak(k, ME.words);
@@ -138,20 +162,20 @@ await take("me", BASE, async (k) => {
     await hold(140);
   }
   await hold(1000);
-  await mark("challenge-tap", ".share .ts-button");
-  await page.locator(".share .ts-button").click();
+  await mark("challenge-tap", ".share .btn3d.big");
+  await page.locator(".share .btn3d.big").click();
   await hold(1800);
   await mark("end");
-  code = (await page.locator(".card").getAttribute("src")).split("d=")[1];
+  code = (await page.locator(".share-card").getAttribute("src")).split("d=")[1];
   meta.me = { score: Number(await page.locator(".score b").textContent()), code };
 });
 
 /* ---------- Подруга ---------- */
-await take("friend", `${BASE}/c/${code}`, async (k) => {
+const friendTake = take("friend", `${BASE}/c/${expected}`, async (k) => {
   const { page, hold, mark } = k;
   await hold(1300);
-  await mark("record-tap", ".stage-side .ts-button");
-  await page.locator(".stage-side .ts-button").click();
+  await mark("record-tap", ".game .btn3d.big");
+  await page.locator(".game .btn3d.big").click();
   await hold(400);
   await mark("speak");
   await speak(k, FRIEND.words);
@@ -163,16 +187,19 @@ await take("friend", `${BASE}/c/${code}`, async (k) => {
   meta.friend = { score: Number(await page.locator(".score b").textContent()) };
 });
 
+await Promise.all([meTake, friendTake]);
+if (code !== expected || meta.friend.score !== 98) throw new Error(`Баллы разошлись с озвучкой: я ${meta.me.score}, подруга ${meta.friend.score}`);
+
 /* ---------- Карточки и схема рта для монтажа ---------- */
 const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: VW, height: VH } });
 const page = await ctx.newPage();
-const card = async (d, file) => writeFileSync(SHOTS + file, await (await page.request.get(`${BASE}/api/og?v=3&d=${d}`)).body());
+const card = async (d, file) => writeFileSync(SHOTS + file, await (await page.request.get(`${BASE}/api/og?v=${CARD_V}&d=${d}`)).body());
 await card(code, "card-me.png");
 const friendCode = Buffer.from(JSON.stringify({ n: FRIEND.name, s: meta.friend.score, t: "mix", w: "th" })).toString("base64url");
 await card(friendCode, "card-friend.png");
 await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
 await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
-await page.locator(".stage-side .ts-button").click();
+await page.locator(".game .btn3d.big").click();
 await page.locator(".sound").first().waitFor({ timeout: 10000 });
 await page.locator(".sound").first().click();
 await page.locator(".mirror-pane.target").screenshot({ path: SHOTS + "mirror-target.png" });
