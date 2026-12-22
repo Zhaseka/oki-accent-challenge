@@ -363,7 +363,7 @@ export function PlanFlow() {
               <Fine>Это уровень произношения по трём фразам. Грамматику и словарь тест не проверяет.</Fine>
             </Card>
             {clip && <ClipCard clip={clip} text={`Мой английский звучит на ${result.level}. А твой?`} />}
-            <Share score={best.score} twisterId={best.id} weakKey={result.weak[0]} />
+            <Share score={best.score} level={result.level} twisterId={best.id} weakKey={result.weak[0]} />
           </>
         )}
 

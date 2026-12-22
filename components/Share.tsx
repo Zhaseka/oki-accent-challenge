@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { encodeChallenge } from "@/lib/challenge";
-import { levelFor } from "@/lib/level";
+import type { Level } from "@/lib/level";
 import type { SoundKey } from "@/lib/sounds";
 import { store } from "@/lib/store";
 
 /** Вызов другу: карточка с баллом и ссылка, по которой друг читает ту же фразу. */
 export function Share({
   score,
+  level,
   twisterId,
   weakKey,
 }: {
   score: number;
+  level: Level;
   twisterId: string;
   weakKey?: SoundKey;
 }) {
@@ -37,7 +39,7 @@ export function Share({
     return () => clearTimeout(id);
   }, [toast]);
   const url = `${location.origin}/c/${code}`;
-  const text = `Мой английский звучит на ${levelFor(score)}, ${score} из 100. Побьёшь?`;
+  const text = `Мой английский звучит на ${level}, а за эту фразу у меня ${score} из 100. Побьёшь?`;
 
   async function challengeFriend() {
     store.set("oki-name", name);
@@ -68,7 +70,7 @@ export function Share({
       {/* eslint-disable-next-line @next/next/no-img-element -- динамическая PNG-карточка, оптимизация не нужна */}
       <img
         className="share-card"
-        src={`/api/og?v=6&d=${previewCode}`}
+        src={`/api/og?v=7&d=${previewCode}`}
         alt={`Карточка результата: ${score} из 100`}
         width={1200}
         height={630}
@@ -95,7 +97,7 @@ export function Share({
         <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer">
           WhatsApp
         </a>
-        <a href={`/api/og?v=6&d=${code}&f=story`} download="oki-accent.png">
+        <a href={`/api/og?v=7&d=${code}&f=story`} download="oki-accent.png">
           Картинка для Stories
         </a>
         <button className="link" onClick={copy}>

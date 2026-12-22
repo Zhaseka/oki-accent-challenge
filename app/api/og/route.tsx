@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { decodeChallenge } from "@/lib/challenge";
-import { levelFor } from "@/lib/level";
 import { poseFor, verdictFor, type Pose } from "@/lib/rank";
 import { SOUNDS } from "@/lib/sounds";
 import { getTwister } from "@/lib/twisters";
@@ -125,7 +124,7 @@ export async function GET(req: Request) {
               ))}
             </div>
             <span style={{ fontSize: 28 * k, fontWeight: 800, fontFamily: F.italic, marginTop: 8 * k, textAlign: "center" }}>
-              {`${levelFor(score)} · ${verdictFor(score)}`}
+              {verdictFor(score)}
             </span>
           </div>
 

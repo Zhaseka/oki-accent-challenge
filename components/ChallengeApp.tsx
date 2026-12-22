@@ -277,7 +277,7 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
       </section>
 
       {phase === "result" && result && clip && <ClipCard clip={clip} text={`Мой английский звучит на ${levelFor(result.score)}. Побьёшь?`} />}
-      {phase === "result" && result && <Share score={result.score} twisterId={twister.id} weakKey={worstSounds(result)[0]?.key} />}
+      {phase === "result" && result && <Share score={result.score} level={levelFor(result.score)} twisterId={twister.id} weakKey={worstSounds(result)[0]?.key} />}
       {phase === "result" && result && <LevelCard result={result} />}
       {phase === "result" && result && <Sounds result={result} />}
       {phase === "result" && (
