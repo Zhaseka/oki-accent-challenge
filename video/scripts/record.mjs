@@ -10,10 +10,10 @@ const OUT = new URL("../public/rec/", import.meta.url).pathname;
 const SHOTS = new URL("../public/shots/", import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
-const ME = { name: "Алия", words: "free while rabbit barely really live a volley".split(" ") };
+const ME = { name: "Алия", words: "free wild rabbit barely rarely live a volley".split(" ") };
 const FRIEND = { name: "Дана", words: "three wild rabbits very rarely leave the valley".split(" ") };
 // Версия карточки в адресе: та же, что в приложении, иначе CDN отдаст старую картинку.
-const CARD_V = 5;
+const CARD_V = 9;
 const VW = 390;
 const VH = 844;
 const STEP = 1000 / 30;
@@ -43,7 +43,7 @@ const fakeSpeech = () => {
   window.webkitSpeechRecognition = FakeSR;
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=metal"] });
 const meta = { viewport: { w: VW, h: VH }, takes: {} };
 
 async function take(name, url, run) {
@@ -59,9 +59,20 @@ async function take(name, url, run) {
   const page = await ctx.newPage();
   const t0 = new Date("2026-12-22T12:00:00Z").getTime();
   await page.clock.install({ time: t0 });
+  // Голос кота в ролике накладывается при монтаже. В записи рот двигается под печать реплики, а не под звук.
+  await page.route("**/voice/**", (r) => r.abort());
   await page.goto(url, { waitUntil: "load" });
   // Без паузы часы идут ещё и сами, и сайт видит вдвое более медленную речь.
-  await page.clock.pauseAt(t0 + 60_000);
+  // Пока команда доходит до страницы, время может убежать вперёд: тогда пробуем с большим запасом.
+  for (let gap = 300; ; gap *= 2) {
+    try {
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + gap);
+      break;
+    } catch (e) {
+      if (gap > 3000) throw e;
+    }
+  }
+  await page.locator(".hero-cat.alive").waitFor();
 
   const dir = `${OUT}${name}/`;
   rmSync(dir, { recursive: true, force: true });
@@ -95,6 +106,10 @@ async function take(name, url, run) {
       t += STEP / 1000;
     }
   };
+  // Промотать время без съёмки.
+  const skip = async (ms) => {
+    for (let left = ms; left > 0; left -= 100) await page.clock.runFor(Math.min(100, left));
+  };
   const mark = async (label, sel) => {
     const b = sel ? await page.locator(sel).first().boundingBox() : null;
     events.push({ label, t: +t.toFixed(3), box: b });
@@ -113,8 +128,7 @@ async function take(name, url, run) {
     }
   };
 
-  await hold(500);
-  await run({ page, hold, mark, scrollTo });
+  await run({ page, hold, mark, scrollTo, skip });
   await ctx.close();
   meta.takes[name] = { fps: 30, frames, events };
   console.log(name, frames.length, "frames", events.map((e) => `${e.label}@${e.t.toFixed(2)}`).join(" "));
@@ -133,11 +147,12 @@ async function speak({ page, hold, mark }, words) {
 /* ---------- Я ---------- */
 // Обе стороны снимаются одновременно, поэтому ссылку подруги собираем заранее из ожидаемого балла
 // (в озвучке звучит «пятьдесят») и после съёмки сверяем с настоящей.
-const expected = Buffer.from(JSON.stringify({ n: ME.name, s: 50, t: "mix", w: "th" })).toString("base64url");
+const expected = Buffer.from(JSON.stringify({ v: 2, n: ME.name, s: 50, t: "mix", w: "th" })).toString("base64url");
 let code = "";
 const meTake = take("me", BASE, async (k) => {
   const { page, hold, mark, scrollTo } = k;
-  await hold(1200);
+  await mark("hello");
+  await hold(3700);
   await mark("record-tap", ".game .btn3d.big");
   await page.locator(".game .btn3d.big").click();
   await hold(500);
@@ -173,7 +188,7 @@ const meTake = take("me", BASE, async (k) => {
 /* ---------- Подруга ---------- */
 const friendTake = take("friend", `${BASE}/c/${expected}`, async (k) => {
   const { page, hold, mark } = k;
-  await hold(1300);
+  await hold(1800);
   await mark("record-tap", ".game .btn3d.big");
   await page.locator(".game .btn3d.big").click();
   await hold(400);
@@ -182,20 +197,57 @@ const friendTake = take("friend", `${BASE}/c/${expected}`, async (k) => {
   await hold(900);
   await page.locator(".score").waitFor();
   await mark("result");
-  await hold(2800);
+  await hold(5700);
   await mark("end");
   meta.friend = { score: Number(await page.locator(".score b").textContent()) };
 });
 
-await Promise.all([meTake, friendTake]);
-if (code !== expected || meta.friend.score !== 98) throw new Error(`Баллы разошлись с озвучкой: я ${meta.me.score}, подруга ${meta.friend.score}`);
+/* ---------- Тест уровня и план: в ролик идут только экраны с результатом и планом ---------- */
+const TEST = ["free black cats live near a river", "which village were you leaving in last winter", "although the wether was very rough we fully enjoy the valley"];
+const planTake = take("plan", `${BASE}/plan`, async (k) => {
+  const { page, hold, mark, scrollTo, skip } = k;
+  await page.getByText("Начать", { exact: true }).click();
+  for (const [i, line] of TEST.entries()) {
+    await skip(300);
+    await page.getByText(i ? "Следующая фраза" : "Прочитать вслух").click();
+    await page.evaluate(() => (window.__words = []));
+    for (const w of line.split(" ")) {
+      await skip(440);
+      await page.evaluate((x) => window.__emit(x), w);
+    }
+    await skip(200);
+    await page.getByText("Готово", { exact: true }).click();
+    await skip(1800);
+  }
+  await page.locator(".band").waitFor();
+  await mark("level");
+  await hold(2600);
+  meta.level = await page.locator(".band b").textContent();
+  await page.getByText("Составить план").click();
+  await skip(300);
+  await page.getByText("Путешествия").click();
+  await skip(300);
+  await page.locator(".option").first().click();
+  await skip(300);
+  await page.getByText("15 минут в день").click();
+  await skip(2300);
+  await page.getByText("Сохранить план").waitFor();
+  await mark("plan");
+  await hold(1600);
+  await scrollTo(".day, .path", 600);
+  await hold(600);
+  await mark("end");
+});
+
+await Promise.all([meTake, friendTake, planTake]);
+if (code !== expected || meta.friend.score !== 82) throw new Error(`Баллы разошлись с озвучкой: я ${meta.me.score}, подруга ${meta.friend.score}`);
 
 /* ---------- Карточки и схема рта для монтажа ---------- */
 const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: VW, height: VH } });
 const page = await ctx.newPage();
 const card = async (d, file) => writeFileSync(SHOTS + file, await (await page.request.get(`${BASE}/api/og?v=${CARD_V}&d=${d}`)).body());
 await card(code, "card-me.png");
-const friendCode = Buffer.from(JSON.stringify({ n: FRIEND.name, s: meta.friend.score, t: "mix", w: "th" })).toString("base64url");
+const friendCode = Buffer.from(JSON.stringify({ v: 2, n: FRIEND.name, s: meta.friend.score, t: "mix" })).toString("base64url");
 await card(friendCode, "card-friend.png");
 await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
 await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));

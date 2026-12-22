@@ -2,6 +2,7 @@ import { Audio } from "@remotion/media";
 import { loadFont } from "@remotion/google-fonts/Inter";
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { LiveCat } from "./LiveCat";
 import rec from "./rec.json";
 
 // Ролик в стиле сайта и Oki: небо с холмом, кремовые карточки, оранжевые объёмные кнопки, иллюстрированный кот.
@@ -32,13 +33,15 @@ const { me: meName, friend: friendName } = rec.names;
 type Box = { x: number; y: number; width: number; height: number } | null;
 type Ev = { label: string; t: number; box: Box };
 type Zoom = { to: number; x: number; y: number };
-type Seg = { take: "me" | "friend"; from: number; start: number; end: number; rate: number; caption: string; zoom?: Zoom; sfx?: string[] };
+type Take = "me" | "friend" | "plan";
+type Seg = { take: Take; from: number; start: number; end: number; rate: number; caption: string; zoom?: Zoom; sfx?: string[] };
 
 const len = (s: Seg) => Math.round(((s.end - s.start) / s.rate) * FPS);
 
-const at = (take: "me" | "friend", label: string) => rec.takes[take].events.find((e) => e.label === label)!.t;
+const at = (take: Take, label: string) => rec.takes[take].events.find((e) => e.label === label)!.t;
 const m = (label: string) => at("me", label);
 const f = (label: string) => at("friend", label);
+const p = (label: string) => at("plan", label);
 
 // Сегменты записи по порядку. start/end — секунды исходника от событий записи, secs — длина в ролике под реплику.
 const cut = (take: Seg["take"], start: number, end: number, secs: number, caption: string, zoom?: Zoom): Omit<Seg, "from"> => ({
@@ -50,20 +53,24 @@ const cut = (take: Seg["take"], start: number, end: number, secs: number, captio
   zoom,
 });
 const raw = [
-  cut("me", 0.5, m("speak"), 1.6, "Читаю скороговорку вслух"),
-  cut("me", m("speak"), m("result"), 2.35, "30 секунд, без регистрации", { to: 1.16, x: 195, y: 430 }),
-  cut("me", m("result"), m("scroll-sounds"), 2.8, `${me} из 100. Акцент слышно`, { to: 1.22, x: 195, y: 190 }),
+  cut("me", 0, m("record-tap") - 0.15, 3.55, "Кот Оки зовёт заниматься"),
+  cut("me", m("record-tap") - 0.15, m("result"), 3.1, "Читаю вслух, а кот слушает", { to: 1.14, x: 195, y: 360 }),
+  cut("me", m("result"), m("scroll-sounds"), 2.8, `${me} из 100. Акцент слышно`, { to: 1.12, x: 195, y: 220 }),
   cut("me", m("scroll-sounds"), m("sound-row") + 0.2, 2.15, "И видно, на каком звуке"),
   cut("me", m("sound-row") + 0.2, m("scroll-share"), 3.15, "Камера показывает, как поставить рот"),
   cut("me", m("scroll-share"), m("end"), 3.2, "Кидаю вызов подруге"),
 ];
 const rawFriend = [
-  cut("friend", 0.6, f("speak"), 1.6, "И проходит прямо в браузере"),
-  cut("friend", f("speak"), f("result"), 2.25, "Читает ту же фразу", { to: 1.16, x: 195, y: 430 }),
-  cut("friend", f("result"), f("end"), 3.45, `${friend}. Ладно, реванш`, { to: 1.12, x: 195, y: 220 }),
+  cut("friend", 0.4, f("speak"), 1.6, "И проходит прямо в браузере"),
+  cut("friend", f("speak"), f("result"), 2, "Читает ту же фразу", { to: 1.14, x: 195, y: 360 }),
+  cut("friend", f("result"), f("end"), 5.7, `${friend}. Ладно, реванш`, { to: 1.08, x: 195, y: 260 }),
+];
+const rawPlan = [
+  cut("plan", p("level"), p("plan"), 1.75, "Кот назовёт твой уровень"),
+  cut("plan", p("plan"), p("end"), 1.75, "И соберёт план на каждый день"),
 ];
 
-const T = { hook: 0, tension: 153, product: 288 };
+const T = { hook: 0, tension: 140, product: 277 };
 const place = (list: Omit<Seg, "from">[], at: number) => {
   let from = at;
   return list.map((s) => {
@@ -77,28 +84,33 @@ const meEnd = meSegs.at(-1)!.from + len(meSegs.at(-1)!);
 const CHAT = { from: meEnd, dur: 50 };
 const friendSegs = place(rawFriend, CHAT.from + CHAT.dur);
 const friendEnd = friendSegs.at(-1)!.from + len(friendSegs.at(-1)!);
-const CTA = { from: friendEnd, dur: 96 };
+const planSegs = place(rawPlan, friendEnd);
+const planEnd = planSegs.at(-1)!.from + len(planSegs.at(-1)!);
+const CTA = { from: planEnd, dur: 96 };
 export const TOTAL = CTA.from + CTA.dur;
 
 const MIRROR_SEG = meSegs[4];
 
-// Озвучка ElevenLabs (голос Marusya G): кадр начала и длина каждой реплики в кадрах.
+// Озвучка ElevenLabs: рассказчица Marusya G и голос кота с сайта. Кадр начала и длина реплики в кадрах.
 const VO: { file: string; from: number; dur: number }[] = [
-  { file: "1-hook", from: T.hook + 2, dur: 147 },
+  { file: "1-hook", from: T.hook + 2, dur: 131 },
   { file: "2-streak", from: T.tension + 4, dur: 132 },
-  { file: "3-read", from: meSegs[0].from, dur: 118 },
-  { file: "4-score", from: meSegs[2].from - 6, dur: 147 },
+  { file: "cat-hello", from: meSegs[0].from + 2, dur: 103 },
+  { file: "3-read", from: meSegs[1].from + 3, dur: 86 },
+  { file: "4-score", from: meSegs[2].from, dur: 147 },
   { file: "5-mirror", from: MIRROR_SEG.from + 2, dur: 92 },
   { file: "6-dare", from: meSegs[5].from, dur: 96 },
   { file: "7-friend", from: CHAT.from + 4, dur: 96 },
-  { file: "8-rematch", from: friendSegs[2].from - 30, dur: 137 },
+  { file: "cat-wow", from: friendSegs[2].from + 4, dur: 66 },
+  { file: "8-rematch", from: friendSegs[2].from + 70, dur: 99 },
+  { file: "10-plan", from: planSegs[0].from + 4, dur: 92 },
   { file: "9-cta", from: CTA.from + 14, dur: 58 },
 ];
 const voiceAt = (f: number) => VO.some((v) => f >= v.from - 4 && f < v.from + v.dur);
 
-const events = (take: "me" | "friend") => rec.takes[take].events as Ev[];
+const events = (take: Take) => rec.takes[take].events as Ev[];
 // Касания попадают в ролик там, где их сегмент.
-const taps = [...meSegs, ...friendSegs].flatMap((s) =>
+const taps = [...meSegs, ...friendSegs, ...planSegs].flatMap((s) =>
   events(s.take)
     .filter((e) => e.box && e.label.endsWith("tap") && e.t >= s.start && e.t < s.end)
     .map((e) => ({ frame: s.from + Math.round(((e.t - s.start) / s.rate) * FPS), box: e.box! })),
@@ -194,7 +206,7 @@ function Phone({ children, zoom, segLen }: { children: ReactNode; zoom?: Zoom; s
 }
 
 // Покадровая запись экрана: кадр исходника = начало сегмента + прошедшее время × скорость.
-function ScreenFrames({ take, start, rate }: { take: "me" | "friend"; start: number; rate: number }) {
+function ScreenFrames({ take, start, rate }: { take: Take; start: number; rate: number }) {
   const frame = useCurrentFrame();
   const list = rec.takes[take].frames;
   const i = Math.min(list.length - 1, Math.max(0, Math.round((start + (frame / FPS) * rate) * rec.takes[take].fps)));
@@ -336,23 +348,24 @@ function Sky({ children }: { children: ReactNode }) {
   );
 }
 
-// Кот-персонаж: впрыгивает снизу и чуть пружинит на месте.
-function CatIn({ pose, at = 0, style }: { pose: "mic" | "joy" | "shy"; at?: number; style: CSSProperties }) {
+// Кот-персонаж: впрыгивает снизу и дальше живёт сам.
+function CatIn({ pose, at = 0, style }: { pose: "mic" | "joy" | "shy"; at?: number; style: CSSProperties & { height: number } }) {
   const frame = useCurrentFrame() - at;
   const { fps } = useVideoConfig();
   if (frame < 0) return null;
   const s = spring({ frame, fps, config: { damping: 11, stiffness: 150 } });
   return (
-    <Img
-      src={staticFile(`cat-${pose}.png`)}
+    <div
       style={{
         position: "absolute",
+        inset: 0,
         filter: "drop-shadow(0 24px 22px rgba(30,60,20,.3))",
-        transformOrigin: "50% 100%",
-        ...style,
-        transform: `translateY(${(1 - s) * 420}px) scale(${2 - Math.min(1.12, 0.88 + 0.12 * s)}, ${0.88 + 0.12 * s + Math.sin(frame / 7) * 0.012})`,
+        transform: `translateY(${(1 - s) * 420}px)`,
+        opacity: Math.min(1, s * 4),
       }}
-    />
+    >
+      <LiveCat pose={pose} style={style} />
+    </div>
   );
 }
 
@@ -362,15 +375,15 @@ function Hook() {
   const { vertical } = useLayout();
   const cardW = vertical ? 860 : 700;
   const s1 = spring({ frame: frame + 6, fps, config: { damping: 13, stiffness: 180 } });
-  const s2 = spring({ frame: frame - 76, fps, config: { damping: 13, stiffness: 180 } });
-  const shake = frame >= 76 && frame < 86 ? Math.sin(frame * 2.7) * 10 : 0;
+  const s2 = spring({ frame: frame - 72, fps, config: { damping: 13, stiffness: 180 } });
+  const shake = frame >= 72 && frame < 82 ? Math.sin(frame * 2.7) * 10 : 0;
   const card: CSSProperties = { position: "absolute", width: cardW, borderRadius: 40, boxShadow: "0 0 0 8px #fff, 0 50px 70px -30px rgba(10,40,90,.7)" };
   return (
     <AbsoluteFill style={{ translate: `${shake}px 0` }}>
       <Sky>
         <div style={{ position: "absolute", top: vertical ? 130 : 70, left: 70, right: 70 }}>
           <Words text={`У меня ${me}.`} at={-4} size={vertical ? 128 : 112} color="#fff" />
-          <Words text={`У подруги ${friend}.`} at={76} size={vertical ? 128 : 112} color="#ffd166" />
+          <Words text={`У подруги ${friend}.`} at={72} size={vertical ? 128 : 112} color="#ffd166" />
         </div>
         <Img
           src={staticFile("shots/card-me.png")}
@@ -492,7 +505,7 @@ const Sfx = ({ at, name, volume = 0.6 }: { at: number; name: string; volume?: nu
 /* ---------- Сборка ---------- */
 
 export const Launch = () => {
-  const allSegs = [...meSegs, ...friendSegs];
+  const allSegs = [...meSegs, ...friendSegs, ...planSegs];
   return (
     <AbsoluteFill style={{ background: C.orange, fontFamily }}>
       <Audio
@@ -509,7 +522,7 @@ export const Launch = () => {
         <Hook />
       </Sequence>
       <Sfx at={2} name="vine-boom" volume={0.5} />
-      <Sfx at={76} name="vine-boom" volume={0.6} />
+      <Sfx at={72} name="vine-boom" volume={0.6} />
 
       <Sequence from={T.tension} durationInFrames={T.product - T.tension} name="Напряжение">
         <Tension />
