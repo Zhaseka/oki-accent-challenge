@@ -324,6 +324,11 @@ export function ChallengeApp({ challenge }: { challenge: ChallengeData | null })
             <button className="tool" role="switch" aria-checked={camera} onClick={() => setCamera(!camera)}>
               🎥 {camera ? t("Снимаю") : t("Снять себя")}
             </button>
+            {!challenge && (
+              <Link className="tool" href="/train">
+                👄 {t("Тренировать звуки")}
+              </Link>
+            )}
           </div>
         )}
         {/* Камера живёт до готового ролика: последние секунды на нём занимает плашка с баллом. */}

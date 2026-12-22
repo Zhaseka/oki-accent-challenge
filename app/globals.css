@@ -2565,6 +2565,47 @@ p {
   gap: 8px;
 }
 
+a.tool {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sound-pick {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.sound-pick button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 4px;
+  border-radius: 18px;
+  background: var(--cream);
+  box-shadow: 0 4px 0 var(--cream-deep);
+}
+
+.sound-pick button[aria-checked="true"] {
+  background: #fff1e6;
+  box-shadow: 0 4px 0 #ffd2b3, inset 0 0 0 2px var(--orange-2);
+}
+
+.sound-pick .ipa {
+  font-size: 26px;
+  line-height: 1.1;
+  color: #b53c00;
+}
+
+.sound-pick small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .confetti {
     display: none;

@@ -15,7 +15,7 @@ import { tone } from "./TwisterWords";
 type Phase = "idle" | "fast" | "slow" | "start" | "listen" | "think";
 
 /** Тренировка звука: послушай образец, повтори в микрофон и на камеру, получи разбор и сравнение с прошлой попыткой. */
-export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Source; onClose: () => void }) {
+export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Source; onClose?: () => void }) {
   const { t } = useLang();
   const [pick, setPick] = useState({ key: sound.key, i: 0 });
   const words = WORDS[sound.key];
@@ -28,7 +28,10 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Ошибка относится к своему слову: при переходе к другому звуку она не нужна.
+  const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
+  const error = failed?.id === id ? failed.text : null;
+  const setError = (text: string | null) => setFailed(text ? { id, text } : null);
   const player = useRef<(() => void) | null>(null);
   const listener = useRef<{ stop: () => void } | null>(null);
   const sample = useRef<MouthSample>({ on: false, frames: [] });
@@ -132,9 +135,11 @@ export function SoundTrainer({ sound, mode, onClose }: { sound: Sound; mode: Sou
         <h3>
           {t("Тренируем")} <span className="ipa">/{sound.ipa}/</span>
         </h3>
-        <button className="icon-btn" onClick={onClose} aria-label={t("Закрыть тренировку")}>
-          ✕
-        </button>
+        {onClose && (
+          <button className="icon-btn" onClick={onClose} aria-label={t("Закрыть тренировку")}>
+            ✕
+          </button>
+        )}
       </div>
 
       <div className="tabs" role="radiogroup" aria-label={t("Слово")}>
