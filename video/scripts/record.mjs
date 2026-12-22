@@ -1,0 +1,189 @@
+// Покадровая «запись экрана» боевого демо для ролика.
+// Часы страницы подменены (page.clock), поэтому JS-анимации (счётчик, таймер) идут ровно по 1/30 секунды,
+// а каждый кадр — скриншот в двойном разрешении. Интерфейс и оценка настоящие; голос подставляется скриптом
+// (фейковый SpeechRecognition). Камера в headless недоступна, поэтому зеркало в запись не попадает.
+import { chromium } from "playwright";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+
+const BASE = process.env.BASE ?? "https://oki-accent-challenge.vercel.app";
+const OUT = new URL("../public/rec/", import.meta.url).pathname;
+const SHOTS = new URL("../public/shots/", import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+
+const ME = { name: "Алия", words: "free while rabbit barely really live a volley".split(" ") };
+const FRIEND = { name: "Дана", words: "three wild rabbits very rarely leave the valley".split(" ") };
+const VW = 390;
+const VH = 844;
+const STEP = 1000 / 30;
+
+const fakeSpeech = () => {
+  const mk = (t, fin) => {
+    const r = [{ transcript: t, confidence: fin ? 0.9 : 0 }];
+    r.isFinal = fin;
+    return [r];
+  };
+  window.__words = [];
+  class FakeSR {
+    constructor() {
+      window.__sr = this;
+    }
+    start() {}
+    stop() {
+      this.onresult?.({ resultIndex: 0, results: mk(window.__words.join(" "), true) });
+      setTimeout(() => this.onend?.(), 50);
+    }
+  }
+  window.__emit = (w) => {
+    window.__words.push(w);
+    window.__sr?.onresult?.({ resultIndex: 0, results: mk(window.__words.join(" "), false) });
+  };
+  window.SpeechRecognition = FakeSR;
+  window.webkitSpeechRecognition = FakeSR;
+};
+
+const browser = await chromium.launch();
+const meta = { viewport: { w: VW, h: VH }, takes: {} };
+
+async function take(name, url, run) {
+  const ctx = await browser.newContext({
+    viewport: { width: VW, height: VH },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    locale: "ru-RU",
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await ctx.addInitScript(fakeSpeech);
+  const page = await ctx.newPage();
+  await page.clock.install();
+  await page.goto(url, { waitUntil: "load" });
+
+  const dir = `${OUT}${name}/`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const frames = [];
+  const events = [];
+  let t = 0;
+
+  // Держим кадр ms миллисекунд виртуального времени, снимая по кадру на каждую 1/30 секунды.
+  const hold = async (ms) => {
+    for (let i = 0; i < Math.round(ms / STEP); i++) {
+      await page.clock.runFor(STEP);
+      const file = `${String(frames.length).padStart(4, "0")}.jpg`;
+      await page.screenshot({ path: dir + file, type: "jpeg", quality: 86 });
+      frames.push(`rec/${name}/${file}`);
+      t += STEP / 1000;
+    }
+  };
+  const mark = async (label, sel) => {
+    const b = sel ? await page.locator(sel).first().boundingBox() : null;
+    events.push({ label, t: +t.toFixed(3), box: b });
+  };
+  // Плавная прокрутка своими шагами: встроенный smooth-scroll живёт в реальном времени.
+  const scrollTo = async (sel, ms = 700) => {
+    const [from, to] = await page.evaluate((s) => {
+      const el = document.querySelector(s);
+      return [scrollY, Math.min(el.getBoundingClientRect().top + scrollY - 12, document.documentElement.scrollHeight - innerHeight)];
+    }, sel);
+    const n = Math.round(ms / STEP);
+    for (let i = 1; i <= n; i++) {
+      const p = 1 - Math.pow(1 - i / n, 3);
+      await page.evaluate((y) => scrollTo(0, y), from + (to - from) * p);
+      await hold(STEP);
+    }
+  };
+
+  await hold(500);
+  await run({ page, hold, mark, scrollTo });
+  await ctx.close();
+  meta.takes[name] = { fps: 30, frames, events };
+  console.log(name, frames.length, "frames", events.map((e) => `${e.label}@${e.t.toFixed(2)}`).join(" "));
+}
+
+async function speak({ page, hold, mark }, words) {
+  for (const w of words) {
+    await page.evaluate((x) => window.__emit(x), w);
+    await hold(330);
+  }
+  await mark("done-tap", ".stage-side .ts-button");
+  await page.locator(".stage-side .ts-button").click();
+}
+
+/* ---------- Я ---------- */
+let code = "";
+await take("me", BASE, async (k) => {
+  const { page, hold, mark, scrollTo } = k;
+  await hold(1200);
+  await mark("record-tap", ".stage-side .ts-button");
+  await page.locator(".stage-side .ts-button").click();
+  await hold(500);
+  await mark("speak");
+  await speak(k, ME.words);
+  await hold(900);
+  await page.locator(".score").waitFor();
+  await mark("result");
+  await hold(2400);
+  await mark("scroll-sounds");
+  await scrollTo(".sounds");
+  await hold(900);
+  await mark("sound-row", ".sound");
+  await hold(600);
+  await mark("scroll-share");
+  await scrollTo(".share", 800);
+  await hold(700);
+  await mark("name-tap", ".name input");
+  await page.locator(".name input").click();
+  for (const ch of ME.name) {
+    await page.keyboard.type(ch);
+    await hold(140);
+  }
+  await hold(1000);
+  await mark("challenge-tap", ".share .ts-button");
+  await page.locator(".share .ts-button").click();
+  await hold(1800);
+  await mark("end");
+  code = (await page.locator(".card").getAttribute("src")).split("d=")[1];
+  meta.me = { score: Number(await page.locator(".score b").textContent()), code };
+});
+
+/* ---------- Подруга ---------- */
+await take("friend", `${BASE}/c/${code}`, async (k) => {
+  const { page, hold, mark } = k;
+  await hold(1300);
+  await mark("record-tap", ".stage-side .ts-button");
+  await page.locator(".stage-side .ts-button").click();
+  await hold(400);
+  await mark("speak");
+  await speak(k, FRIEND.words);
+  await hold(900);
+  await page.locator(".score").waitFor();
+  await mark("result");
+  await hold(2800);
+  await mark("end");
+  meta.friend = { score: Number(await page.locator(".score b").textContent()) };
+});
+
+/* ---------- Карточки и схема рта для монтажа ---------- */
+const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: VW, height: VH } });
+const page = await ctx.newPage();
+const card = async (d, file) => writeFileSync(SHOTS + file, await (await page.request.get(`${BASE}/api/og?v=3&d=${d}`)).body());
+await card(code, "card-me.png");
+const friendCode = Buffer.from(JSON.stringify({ n: FRIEND.name, s: meta.friend.score, t: "mix", w: "th" })).toString("base64url");
+await card(friendCode, "card-friend.png");
+await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
+await page.locator(".stage-side .ts-button").click();
+await page.locator(".sound").first().waitFor({ timeout: 10000 });
+await page.locator(".sound").first().click();
+await page.locator(".mirror-pane.target").screenshot({ path: SHOTS + "mirror-target.png" });
+meta.mirror = {
+  title: await page.locator(".mirror-head h3").textContent(),
+  tip: await page.locator(".mirror .tip").textContent(),
+  rules: (await page.locator(".mirror .rules li").allTextContents()).map((r) => r.replace(/^[○✓]\s*/, "")),
+};
+
+meta.names = { me: ME.name, friend: FRIEND.name };
+meta.url = BASE.replace(/^https?:\/\//, "");
+writeFileSync(new URL("../src/rec.json", import.meta.url).pathname, JSON.stringify(meta, null, 2));
+await browser.close();
+console.log(JSON.stringify({ me: meta.me.score, friend: meta.friend.score }));

@@ -1,112 +1,138 @@
 import { Audio } from "@remotion/media";
-import { loadFont } from "@remotion/google-fonts/Manrope";
+import { loadFont } from "@remotion/google-fonts/Onest";
 import type { CSSProperties, ReactNode } from "react";
-import {
-  AbsoluteFill,
-  Easing,
-  Img,
-  interpolate,
-  Sequence,
-  spring,
-  staticFile,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import shots from "./shots.json";
+import { AbsoluteFill, Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import rec from "./rec.json";
 
-const { fontFamily } = loadFont("normal", { weights: ["700", "800"], subsets: ["latin", "cyrillic"] });
+// Ролик в стиле сайта: красно-оранжевое поле, бумага, чернила, шрифт Onest.
+// В телефоне живая запись экрана боевого демо; монтаж режет её по тайм-кодам касаний.
 
-const C = {
-  bg: "#fff6ea",
-  ink: "#24190f",
-  muted: "#7a6a58",
-  orange: "#ff7a1a",
-  good: "#1fae6b",
-  bad: "#ff5a4f",
+const { fontFamily } = loadFont("normal", { weights: ["600", "800"], subsets: ["latin", "cyrillic"] });
+
+const C = { field: "#cc3a12", paper: "#f3eddf", ink: "#141210", soft: "#fff1ea", bad: "#b82d08", good: "#1d7a4b" };
+const FPS = 30;
+const VW = rec.viewport.w;
+const VH = rec.viewport.h;
+const me = rec.me.score;
+const friend = rec.friend.score;
+const { me: meName, friend: friendName } = rec.names;
+
+type Box = { x: number; y: number; width: number; height: number } | null;
+type Ev = { label: string; t: number; box: Box };
+type Zoom = { to: number; x: number; y: number };
+type Seg = { take: "me" | "friend"; from: number; start: number; end: number; rate: number; caption: string; zoom?: Zoom; sfx?: string[] };
+
+const len = (s: Seg) => Math.round(((s.end - s.start) / s.rate) * FPS);
+
+// Сегменты записи по порядку. start/end — секунды исходника, from — кадр ролика.
+const raw: Omit<Seg, "from">[] = [
+  { take: "me", start: 0.5, end: 2.2, rate: 1, caption: "Читаю скороговорку вслух" },
+  { take: "me", start: 2.2, end: 5.8, rate: 1.6, caption: "30 секунд, без регистрации", zoom: { to: 1.22, x: 195, y: 170 } },
+  { take: "me", start: 5.8, end: 8.2, rate: 1, caption: `${me} из 100. Акцент слышно`, zoom: { to: 1.55, x: 120, y: 330 } },
+  { take: "me", start: 8.2, end: 10.0, rate: 1.3, caption: "И видно, на каком звуке" },
+  { take: "me", start: 10.0, end: 10.35, rate: 0.15, caption: "Камера подсказывает, как поставить рот" },
+  { take: "me", start: 10.4, end: 15.2, rate: 1.7, caption: "Кидаю вызов подруге" },
+];
+const rawFriend: Omit<Seg, "from">[] = [
+  { take: "friend", start: 0.6, end: 2.2, rate: 1.1, caption: "Она открывает ссылку" },
+  { take: "friend", start: 2.2, end: 5.8, rate: 1.6, caption: "Читает ту же фразу", zoom: { to: 1.2, x: 195, y: 170 } },
+  { take: "friend", start: 5.8, end: 8.57, rate: 1, caption: `${friend}. Ладно, реванш`, zoom: { to: 1.45, x: 150, y: 300 } },
+];
+
+const T = { hook: 0, tension: 75, product: 165 };
+const place = (list: Omit<Seg, "from">[], at: number) => {
+  let f = at;
+  return list.map((s) => {
+    const seg = { ...s, from: f } as Seg;
+    f += len(seg);
+    return seg;
+  });
 };
+const meSegs = place(raw, T.product);
+const meEnd = meSegs.at(-1)!.from + len(meSegs.at(-1)!);
+const CHAT = { from: meEnd, dur: 45 };
+const friendSegs = place(rawFriend, CHAT.from + CHAT.dur);
+const friendEnd = friendSegs.at(-1)!.from + len(friendSegs.at(-1)!);
+const CTA = { from: friendEnd, dur: 96 };
+export const TOTAL = CTA.from + CTA.dur;
 
-/* ---------- Таймлайн (кадры при 30 fps) ---------- */
-const T = {
-  hook: [0, 78],
-  tension: [78, 180],
-  intro: [180, 252],
-  rec: [252, 336],
-  analyzing: [336, 366],
-  result: [366, 456],
-  words: [456, 531],
-  mirror: [531, 630],
-  share: [630, 744],
-  chat: [744, 798],
-  friendIntro: [798, 840],
-  friendRec: [840, 885],
-  friendResult: [885, 945],
-  cta: [945, 1035],
-} as const;
-export const TOTAL = T.cta[1];
+const MIRROR_SEG = meSegs[4];
 
-const VW = shots.viewport.w;
-const VH = shots.viewport.h;
-const me = shots.me.score;
-const friend = shots.friend.score;
-const { me: meName, friend: friendName } = shots.names;
+const events = (take: "me" | "friend") => rec.takes[take].events as Ev[];
+// Касания попадают в ролик там, где их сегмент.
+const taps = [...meSegs, ...friendSegs].flatMap((s) =>
+  events(s.take)
+    .filter((e) => e.box && e.label.endsWith("tap") && e.t >= s.start && e.t < s.end)
+    .map((e) => ({ frame: s.from + Math.round(((e.t - s.start) / s.rate) * FPS), box: e.box! })),
+);
 
-type Box = { x: number; y: number; width: number; height: number };
-const boxes = shots.boxes as Record<string, Box>;
-const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+const ease = Easing.bezier(0.16, 1, 0.3, 1);
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 const useLayout = () => {
   const { width, height } = useVideoConfig();
   const vertical = height > width;
-  const phoneH = vertical ? 1380 : 940;
+  const phoneH = vertical ? 1330 : 930;
   return { vertical, width, height, phoneH, phoneW: (phoneH * VW) / VH };
 };
 
-const ease = Easing.bezier(0.22, 1, 0.36, 1);
+/* ---------- Типографика ---------- */
 
-/* ---------- Базовые элементы ---------- */
-
-function Caption({ children, at = 0, size }: { children: string; at?: number; size?: number }) {
-  // Субтитры появляются по словам: в ленте видео часто смотрят без звука.
+function Words({ text, at = 0, size, color = C.ink, align = "left" }: { text: string; at?: number; size: number; color?: string; align?: CSSProperties["textAlign"] }) {
   const frame = useCurrentFrame() - at;
-  const { vertical } = useLayout();
-  const words = children.split(" ");
   return (
-    <div
-      style={{
-        fontFamily,
-        fontWeight: 800,
-        fontSize: size ?? (vertical ? 76 : 84),
-        lineHeight: 1.08,
-        letterSpacing: "-0.03em",
-        color: C.ink,
-        textWrap: "balance",
-      }}
-    >
-      {words.map((w, i) => {
-        const p = interpolate(frame - i * 3, [0, 8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-        return (
-          <span key={i} style={{ display: "inline-block", opacity: p, transform: `translateY(${(1 - p) * 24}px)`, marginRight: "0.25em" }}>
-            {w}
-          </span>
-        );
-      })}
+    <div style={{ fontFamily, fontWeight: 800, fontSize: size, lineHeight: 1.02, letterSpacing: "-0.04em", color, textAlign: align, textWrap: "balance" }}>
+      {text.split(" ").map((w, i) => (
+        <span
+          key={i}
+          style={{
+            display: "inline-block",
+            marginRight: "0.24em",
+            opacity: interpolate(frame - i * 2, [0, 5], [0, 1], clamp),
+            translate: `0 ${interpolate(frame - i * 2, [0, 7], [0.45, 0], { ...clamp, easing: ease })}em`,
+          }}
+        >
+          {w}
+        </span>
+      ))}
     </div>
   );
 }
 
-function CaptionSlot({ children }: { children: ReactNode }) {
+// Подпись в бумажной плашке: читается без звука, лента в основном смотрит в mute.
+function CaptionBox({ text }: { text: string }) {
+  const frame = useCurrentFrame();
   const { vertical } = useLayout();
-  const style: CSSProperties = vertical
-    ? { position: "absolute", top: 110, left: 70, right: 70, height: 300, display: "flex", alignItems: "flex-end" }
-    : { position: "absolute", left: 860, right: 110, top: 0, bottom: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: 28 };
-  return <div style={style}>{children}</div>;
+  const pos: CSSProperties = vertical
+    ? { left: 64, right: 64, top: 96 }
+    : { left: 880, right: 120, top: "50%", translate: "0 -50%" };
+  return (
+    <div
+      style={{
+        position: "absolute",
+        ...pos,
+        background: C.paper,
+        padding: vertical ? "26px 32px 30px" : "34px 40px 38px",
+        scale: interpolate(frame, [0, 6], [0.94, 1], { ...clamp, easing: ease }),
+        opacity: interpolate(frame, [0, 3], [0, 1], clamp),
+        boxShadow: "0 30px 50px -30px rgba(60,10,0,.7)",
+      }}
+    >
+      <Words text={text} size={vertical ? 70 : 74} />
+    </div>
+  );
 }
 
-function Phone({ children }: { children: ReactNode }) {
-  const { vertical, phoneW, phoneH, width } = useLayout();
-  const bezel = 18;
+/* ---------- Телефон с живой записью ---------- */
+
+function Phone({ children, zoom, segLen }: { children: ReactNode; zoom?: Zoom; segLen: number }) {
+  const frame = useCurrentFrame();
+  const { vertical, phoneW, phoneH, width, height } = useLayout();
+  const bezel = 16;
   const left = vertical ? (width - phoneW) / 2 : 250;
-  const top = vertical ? 470 : 70;
+  const top = vertical ? height - phoneH - 120 : (height - phoneH) / 2;
+  const k = phoneW / VW;
+  const z = zoom ? interpolate(frame, [4, Math.min(segLen - 4, 26)], [1, zoom.to], { ...clamp, easing: ease }) : 1;
   return (
     <div
       style={{
@@ -115,155 +141,70 @@ function Phone({ children }: { children: ReactNode }) {
         top: top - bezel,
         width: phoneW + bezel * 2,
         height: phoneH + bezel * 2,
-        borderRadius: 78,
-        background: "#1c140d",
+        borderRadius: 74,
+        background: "#0d0b09",
         padding: bezel,
-        boxShadow: "0 40px 90px -30px rgba(120,60,10,.45)",
+        boxShadow: "0 50px 90px -40px rgba(40,5,0,.8)",
       }}
     >
-      <div style={{ position: "relative", width: phoneW, height: phoneH, borderRadius: 62, overflow: "hidden", background: C.bg }}>
-        {children}
+      <div style={{ position: "relative", width: phoneW, height: phoneH, borderRadius: 60, overflow: "hidden", background: C.field }}>
+        <AbsoluteFill style={{ scale: z, transformOrigin: zoom ? `${zoom.x * k}px ${zoom.y * k}px` : "center" }}>{children}</AbsoluteFill>
       </div>
     </div>
   );
 }
 
-type Zoom = { from: number; to: number; at: number; dur: number; x: number; y: number };
+// Покадровая запись экрана: кадр исходника = начало сегмента + прошедшее время × скорость.
+function ScreenFrames({ take, start, rate }: { take: "me" | "friend"; start: number; rate: number }) {
+  const frame = useCurrentFrame();
+  const list = rec.takes[take].frames;
+  const i = Math.min(list.length - 1, Math.max(0, Math.round((start + (frame / FPS) * rate) * rec.takes[take].fps)));
+  return <Img src={staticFile(list[i])} style={{ width: "100%", height: "100%" }} />;
+}
 
-// Экран телефона: реальный скриншот, опциональный зум к точке (в CSS-пикселях вьюпорта 390×844).
-function Screen({ src, zoom, children }: { src: string; zoom?: Zoom; children?: ReactNode }) {
+function Tap({ box }: { box: NonNullable<Box> }) {
   const frame = useCurrentFrame();
   const { phoneW } = useLayout();
   const k = phoneW / VW;
-  let scale = 1;
-  if (zoom) scale = interpolate(frame, [zoom.at, zoom.at + zoom.dur], [zoom.from, zoom.to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-  return (
-    <AbsoluteFill style={{ transformOrigin: zoom ? `${zoom.x * k}px ${zoom.y * k}px` : "center", transform: `scale(${scale})` }}>
-      <Img src={staticFile(src)} style={{ width: "100%", height: "100%" }} />
-      {children}
-    </AbsoluteFill>
-  );
-}
-
-function Tap({ box, at }: { box: Box; at: number }) {
-  const frame = useCurrentFrame() - at;
-  const { phoneW } = useLayout();
-  const k = phoneW / VW;
-  if (frame < -6 || frame > 22) return null;
-  const c = center(box);
-  const press = interpolate(frame, [-6, 0, 6], [0, 1, 0.85], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const ring = interpolate(frame, [0, 20], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+  const x = (box.x + box.width / 2) * k;
+  const y = (box.y + box.height / 2) * k;
+  const ring = interpolate(frame, [0, 16], [0, 1], { ...clamp, easing: ease });
   return (
     <>
       <div
         style={{
           position: "absolute",
-          left: c.x * k - 36,
-          top: c.y * k - 36,
-          width: 72,
-          height: 72,
+          left: x - 34,
+          top: y - 34,
+          width: 68,
+          height: 68,
           borderRadius: "50%",
-          background: "rgba(255,255,255,.65)",
-          border: "3px solid rgba(36,25,15,.35)",
-          transform: `scale(${press})`,
-          opacity: frame > 12 ? 1 - (frame - 12) / 10 : 1,
+          background: "rgba(255,255,255,.7)",
+          scale: interpolate(frame, [-4, 0, 5, 12], [0.4, 1, 0.85, 0.6], clamp),
+          opacity: interpolate(frame, [-4, 0, 10, 16], [0, 1, 1, 0], clamp),
         }}
       />
       <div
         style={{
           position: "absolute",
-          left: c.x * k - 36,
-          top: c.y * k - 36,
-          width: 72,
-          height: 72,
+          left: x - 34,
+          top: y - 34,
+          width: 68,
+          height: 68,
           borderRadius: "50%",
-          border: "4px solid rgba(255,255,255,.9)",
-          transform: `scale(${1 + ring * 1.8})`,
-          opacity: frame >= 0 ? 1 - ring : 0,
+          border: "4px solid #fff",
+          scale: 1 + ring * 1.9,
+          opacity: 1 - ring,
         }}
       />
     </>
   );
 }
 
-function Pop({ children, at = 0, style }: { children: ReactNode; at?: number; style?: CSSProperties }) {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const s = spring({ frame: frame - at, fps, config: { damping: 14, stiffness: 160 } });
-  return <div style={{ ...style, opacity: Math.min(1, s * 1.5), transform: `${style?.transform ?? ""} scale(${0.6 + s * 0.4})` }}>{children}</div>;
-}
-
-const sfx = (name: string, at: number, volume = 0.7) => (
-  <Sequence from={at} durationInFrames={45} layout="none">
-    <Audio src={staticFile(`sfx/${name}.wav`)} volume={volume} />
-  </Sequence>
-);
-
-const seq = (range: readonly [number, number], node: ReactNode, name?: string) => (
-  <Sequence from={range[0]} durationInFrames={range[1] - range[0]} name={name}>
-    {node}
-  </Sequence>
-);
-
-/* ---------- Сцены ---------- */
-
-function Hook() {
-  const { vertical } = useLayout();
-  const frame = useCurrentFrame();
-  const cardW = vertical ? 880 : 700;
-  const cardStyle: CSSProperties = { width: cardW, borderRadius: 28, boxShadow: "0 30px 70px -25px rgba(120,60,10,.5)", border: "2px solid #f0e3d2" };
-  const shake = frame > 34 && frame < 44 ? Math.sin(frame * 3) * 6 : 0;
-  return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", transform: `translateX(${shake}px)` }}>
-      <div style={{ position: "absolute", top: vertical ? 150 : 90, left: 0, right: 0, textAlign: "center", padding: "0 60px" }}>
-        <Caption size={vertical ? 92 : 96}>{`Мой акцент: ${me}. Подруги: ${friend}.`}</Caption>
-      </div>
-      <div style={{ position: "relative", width: cardW, height: vertical ? 1000 : 560, marginTop: vertical ? 260 : 170 }}>
-        <Pop at={4} style={{ position: "absolute", left: vertical ? -30 : -390, top: 0, transform: "rotate(-5deg)" }}>
-          <Img src={staticFile("shots/card-me.png")} style={cardStyle} />
-        </Pop>
-        <Pop at={34} style={{ position: "absolute", left: vertical ? 30 : 390, top: vertical ? 470 : 110, transform: "rotate(4deg)" }}>
-          <Img src={staticFile("shots/card-friend.png")} style={cardStyle} />
-        </Pop>
-      </div>
-    </AbsoluteFill>
-  );
-}
-
-function Tension() {
-  const frame = useCurrentFrame();
-  const { vertical } = useLayout();
-  const strike = interpolate(frame, [22, 36], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-  const second = frame >= 44;
-  return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: vertical ? 80 : 160, textAlign: "center" }}>
-      {!second ? (
-        <div style={{ position: "relative", display: "inline-block" }}>
-          <Caption size={vertical ? 120 : 130}>Стрик 214 дней</Caption>
-          <div style={{ position: "absolute", left: 0, top: "52%", height: 14, borderRadius: 7, background: C.bad, width: `${strike * 100}%` }} />
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 40, alignItems: "center" }}>
-          <Caption at={44} size={vertical ? 96 : 104}>А говоришь ли ты по-английски?</Caption>
-          <div style={{ fontFamily, fontWeight: 700, fontSize: vertical ? 52 : 50, color: C.muted, opacity: interpolate(frame, [70, 82], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
-            Проверь за 30 секунд
-          </div>
-        </div>
-      )}
-    </AbsoluteFill>
-  );
-}
-
-function RecFrames({ prefix, dur }: { prefix: "me" | "friend"; dur: number }) {
-  const frame = useCurrentFrame();
-  const i = Math.min(8, Math.floor(interpolate(frame, [0, dur * 0.85], [0, 8.99], { extrapolateRight: "clamp" })));
-  return <Screen src={`shots/${prefix}-rec-${i}.png`} />;
-}
-
 function MirrorCallout() {
   const frame = useCurrentFrame();
-  const { vertical, phoneW } = useLayout();
-  const p = interpolate(frame, [18, 34], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+  const { phoneW } = useLayout();
+  const u = phoneW / 100;
   return (
     <div
       style={{
@@ -271,191 +212,218 @@ function MirrorCallout() {
         left: 0,
         right: 0,
         bottom: 0,
-        transform: `translateY(${(1 - p) * 110}%)`,
-        background: "#fff",
-        borderRadius: "48px 48px 0 0",
-        boxShadow: "0 -20px 50px -20px rgba(120,60,10,.35)",
-        padding: `${phoneW * 0.07}px ${phoneW * 0.07}px ${phoneW * 0.1}px`,
+        background: C.paper,
+        padding: `${6 * u}px ${6 * u}px ${9 * u}px`,
+        translate: `0 ${interpolate(frame, [0, 10], [105, 0], { ...clamp, easing: ease })}%`,
+        fontFamily,
+        color: C.ink,
         display: "flex",
         flexDirection: "column",
-        gap: phoneW * 0.035,
-        fontFamily,
+        gap: 3 * u,
       }}
     >
-      <div style={{ fontSize: phoneW * 0.034, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#c4560a" }}>Камера-зеркало</div>
-      <div style={{ fontSize: phoneW * 0.07, fontWeight: 800, color: C.ink }}>{shots.mirror.title}</div>
-      <Img src={staticFile("shots/mirror-target.png")} style={{ width: "92%", alignSelf: "center", borderRadius: 24, margin: "-4% 0" }} />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-        {shots.mirror.rules.map((r, i) => {
-          const ok = frame > 46 + i * 9;
+      <div style={{ fontSize: 6.4 * u, fontWeight: 800, letterSpacing: "-0.02em" }}>{rec.mirror.title}</div>
+      <div style={{ display: "flex", gap: 3 * u, alignItems: "center" }}>
+        <div style={{ flex: 1.3, aspectRatio: "4 / 3", background: C.ink, display: "flex", alignItems: "flex-end", padding: 2 * u }}>
+          <span style={{ color: C.paper, fontSize: 3.2 * u, fontWeight: 600 }}>Ты</span>
+        </div>
+        <Img src={staticFile("shots/mirror-target.png")} style={{ flex: 1, width: 0, minWidth: 0 }} />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: `${1 * u}px ${4 * u}px`, fontSize: 3.6 * u, fontWeight: 600 }}>
+        {rec.mirror.rules.map((r, i) => {
+          const ok = frame > 18 + i * 8;
           return (
-            <span
-              key={r}
-              style={{
-                fontSize: phoneW * 0.036,
-                fontWeight: 700,
-                padding: "8px 16px",
-                borderRadius: 999,
-                background: ok ? "#dcf5e8" : "#f6ede2",
-                color: ok ? "#13744a" : C.muted,
-              }}
-            >
-              {r.replace(/^[○✓]\s*/, ok ? "✓ " : "○ ")}
+            <span key={r} style={{ color: ok ? C.good : "#5b5248" }}>
+              {ok ? "✓" : "○"} {r}
             </span>
           );
         })}
       </div>
-      <div style={{ fontSize: phoneW * 0.042, lineHeight: 1.4, color: C.ink, fontWeight: 700 }}>{shots.mirror.tip}</div>
-      {!vertical && null}
+      <div style={{ fontSize: 4 * u, lineHeight: 1.4, fontWeight: 600 }}>{rec.mirror.tip}</div>
     </div>
   );
 }
 
-function ChatBubble() {
+/* ---------- Сцены ---------- */
+
+function WhipIn({ children, bg }: { children: ReactNode; bg: string }) {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const { phoneW } = useLayout();
-  const s = spring({ frame: frame - 4, fps, config: { damping: 15 } });
   return (
-    <AbsoluteFill style={{ background: "#efe6da", padding: phoneW * 0.06, justifyContent: "center", fontFamily }}>
-      <div style={{ fontSize: phoneW * 0.036, color: C.muted, fontWeight: 700, textAlign: "center", marginBottom: 24 }}>{meName}</div>
-      <div
-        style={{
-          alignSelf: "flex-start",
-          maxWidth: "88%",
-          background: "#fff",
-          borderRadius: "32px 32px 32px 8px",
-          padding: 18,
-          transform: `scale(${0.7 + 0.3 * s})`,
-          transformOrigin: "left bottom",
-          opacity: s,
-          boxShadow: "0 10px 30px -15px rgba(0,0,0,.25)",
-        }}
-      >
-        <Img src={staticFile("shots/card-me.png")} style={{ width: "100%", borderRadius: 18 }} />
-        <div style={{ fontSize: phoneW * 0.045, fontWeight: 800, color: C.ink, margin: "16px 6px 4px" }}>{`Мой акцент: ${me}/100. Побьёшь?`}</div>
-        <div style={{ fontSize: phoneW * 0.034, fontWeight: 700, color: "#2a7de1", margin: "0 6px 6px" }}>{shots.url}</div>
-      </div>
+    <AbsoluteFill
+      style={{
+        background: bg,
+        transform: `translateX(${interpolate(frame, [0, 9], [100, 0], { ...clamp, easing: ease })}%) skewX(${interpolate(frame, [0, 9], [-8, 0], clamp)}deg)`,
+      }}
+    >
+      {children}
     </AbsoluteFill>
   );
 }
 
-function CTA() {
+function Hook() {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const { vertical } = useLayout();
+  const cardW = vertical ? 900 : 760;
+  const s1 = spring({ frame: frame - 2, fps, config: { damping: 13, stiffness: 180 } });
+  const s2 = spring({ frame: frame - 30, fps, config: { damping: 13, stiffness: 180 } });
+  const shake = frame >= 30 && frame < 40 ? Math.sin(frame * 2.7) * 10 : 0;
+  const card: CSSProperties = { position: "absolute", width: cardW, boxShadow: "0 40px 70px -30px rgba(0,0,0,.8)" };
+  return (
+    <AbsoluteFill style={{ background: C.ink, translate: `${shake}px 0` }}>
+      <div style={{ position: "absolute", top: vertical ? 150 : 80, left: 70, right: 70 }}>
+        <Words text={`У меня ${me}.`} size={vertical ? 120 : 110} color={C.paper} />
+        <Words text={`У подруги ${friend}.`} at={30} size={vertical ? 120 : 110} color="#ff8a5c" />
+      </div>
+      <Img
+        src={staticFile("shots/card-me.png")}
+        style={{ ...card, left: vertical ? 40 : 160, top: vertical ? 620 : 400, rotate: "-4deg", scale: 0.6 + 0.4 * s1, opacity: Math.min(1, s1 * 2) }}
+      />
+      <Img
+        src={staticFile("shots/card-friend.png")}
+        style={{ ...card, left: vertical ? 140 : 1000, top: vertical ? 1120 : 300, rotate: "3deg", scale: 0.6 + 0.4 * s2, opacity: Math.min(1, s2 * 2) }}
+      />
+    </AbsoluteFill>
+  );
+}
+
+function Tension() {
+  const frame = useCurrentFrame();
+  const { vertical } = useLayout();
+  const strike = interpolate(frame, [20, 30], [0, 1], { ...clamp, easing: ease });
+  return (
+    <WhipIn bg={C.paper}>
+      <AbsoluteFill style={{ justifyContent: "center", padding: vertical ? 80 : 180, gap: 50 }}>
+        <div style={{ position: "relative", alignSelf: "flex-start" }}>
+          <Words text="Стрик 214 дней" size={vertical ? 130 : 140} />
+          <div style={{ position: "absolute", left: -10, top: "50%", height: 16, background: C.bad, width: `calc(${strike * 100}% + 20px)` }} />
+        </div>
+        {frame >= 36 && <Words text="а «three» так и не выговариваю" at={36} size={vertical ? 92 : 96} color={C.bad} />}
+      </AbsoluteFill>
+    </WhipIn>
+  );
+}
+
+function ChatScene() {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const { vertical, width } = useLayout();
+  const s = spring({ frame: frame - 3, fps, config: { damping: 14 } });
+  const w = vertical ? 860 : 720;
+  return (
+    <WhipIn bg={C.ink}>
+      <div style={{ position: "absolute", top: vertical ? 120 : 90, left: 70, right: 70 }}>
+        <Words text="Ей приходит ссылка" size={vertical ? 96 : 90} color={C.paper} />
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: (width - w) / 2,
+          top: vertical ? 560 : 300,
+          width: w,
+          background: "#26211c",
+          padding: 22,
+          borderRadius: "40px 40px 40px 10px",
+          scale: 0.7 + 0.3 * s,
+          opacity: s,
+          transformOrigin: "left bottom",
+          fontFamily,
+        }}
+      >
+        <Img src={staticFile("shots/card-me.png")} style={{ width: "100%", borderRadius: 24 }} />
+        <div style={{ color: C.paper, fontSize: 40, fontWeight: 800, margin: "20px 8px 6px" }}>{`${meName}: ${me}/100. Побьёшь?`}</div>
+        <div style={{ color: "#ff8a5c", fontSize: 32, fontWeight: 600, margin: "0 8px 6px" }}>{rec.url}</div>
+      </div>
+    </WhipIn>
+  );
+}
+
+function CtaScene() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const { vertical } = useLayout();
   const s = spring({ frame, fps, config: { damping: 12 } });
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 36, textAlign: "center", fontFamily, padding: 80 }}>
-      <Img src={staticFile("cat.svg")} style={{ width: vertical ? 300 : 240, transform: `scale(${s}) rotate(${(1 - s) * -20}deg)` }} />
-      <div style={{ fontSize: vertical ? 120 : 110, fontWeight: 800, letterSpacing: "-0.04em", color: C.ink }}>Побьёшь мой счёт?</div>
-      <div style={{ fontSize: vertical ? 50 : 46, fontWeight: 700, color: C.muted, opacity: interpolate(frame, [14, 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
-        Oki Accent Challenge · 30 секунд, без регистрации
-      </div>
-      <div
-        style={{
-          marginTop: 10,
-          background: C.orange,
-          color: "#fff",
-          fontSize: vertical ? 46 : 48,
-          fontWeight: 800,
-          padding: "26px 48px",
-          whiteSpace: "nowrap",
-          borderRadius: 999,
-          opacity: interpolate(frame, [22, 32], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-        }}
-      >
-        {shots.url}
-      </div>
-    </AbsoluteFill>
+    <WhipIn bg={C.field}>
+      <AbsoluteFill style={{ justifyContent: "center", padding: vertical ? 80 : 160, gap: 44, fontFamily }}>
+        <Img src={staticFile("cat.svg")} style={{ width: vertical ? 220 : 180, scale: s, rotate: `${(1 - s) * -25}deg` }} />
+        <Words text="Побьёшь мой счёт?" size={vertical ? 140 : 130} color={C.soft} />
+        <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: 24, alignItems: "flex-start", opacity: interpolate(frame, [16, 26], [0, 1], clamp) }}>
+          <div style={{ background: C.ink, color: C.paper, fontSize: vertical ? 50 : 44, fontWeight: 800, padding: "26px 44px", clipPath: "polygon(22px 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%,0 22px)" }}>
+            {rec.url}
+          </div>
+          <div style={{ color: C.soft, fontSize: vertical ? 40 : 36, fontWeight: 600, alignSelf: vertical ? "flex-start" : "center" }}>30 секунд. Без регистрации</div>
+        </div>
+      </AbsoluteFill>
+    </WhipIn>
   );
 }
+
+/* ---------- Звук ---------- */
+
+const Sfx = ({ at, name, volume = 0.6 }: { at: number; name: string; volume?: number }) => (
+  <Sequence from={at} durationInFrames={60} layout="none" name={`sfx ${name}`}>
+    <Audio src={staticFile(`sfx/${name}.wav`)} volume={volume} />
+  </Sequence>
+);
 
 /* ---------- Сборка ---------- */
 
 export const Launch = () => {
-  const frame = useCurrentFrame();
-  const { vertical } = useLayout();
-  const inPhone = frame >= T.intro[0] && frame < T.cta[0];
-  const phoneIn = spring({ frame: frame - T.intro[0], fps: 30, config: { damping: 16 } });
-  const L = (r: readonly [number, number]) => r[1] - r[0];
-
-  const captions: [readonly [number, number], string][] = [
-    [T.intro, "Читаешь скороговорку вслух"],
-    [T.rec, "30 секунд. Без регистрации"],
-    [T.analyzing, "30 секунд. Без регистрации"],
-    [T.result, `${me}/100. Слышно каждый звук`],
-    [T.words, "Видно, где именно акцент"],
-    [T.mirror, "Звук находит ошибку. Камера учит, как исправить"],
-    [T.share, "Результат превращается в вызов"],
-    [T.chat, "Друг получает ссылку"],
-    [T.friendIntro, "Играет прямо в браузере"],
-    [T.friendRec, "Играет прямо в браузере"],
-    [T.friendResult, `${friendName}: ${friend}. Ответный вызов уже летит`],
-  ];
-
+  const allSegs = [...meSegs, ...friendSegs];
   return (
-    <AbsoluteFill style={{ background: `radial-gradient(120% 80% at 50% 0%, #fff 0%, ${C.bg} 55%, #ffe8cf 100%)`, fontFamily }}>
-      <Audio src={staticFile("sfx/beat.wav")} volume={(f) => interpolate(f, [0, 15, TOTAL - 30, TOTAL], [0, 0.45, 0.45, 0], { extrapolateRight: "clamp" })} />
+    <AbsoluteFill style={{ background: C.field, fontFamily }}>
+      <Audio src={staticFile("sfx/beat.wav")} volume={(f) => interpolate(f, [0, 10, TOTAL - 40, TOTAL], [0, 0.32, 0.32, 0], clamp)} />
 
-      {seq(T.hook, <Hook />, "Хук")}
-      {sfx("boom", 4, 0.9)}
-      {sfx("boom", 34, 0.9)}
+      <Sequence from={T.hook} durationInFrames={T.tension - T.hook} name="Хук">
+        <Hook />
+      </Sequence>
+      <Sfx at={2} name="vine-boom" volume={0.5} />
+      <Sfx at={30} name="vine-boom" volume={0.6} />
 
-      {seq(T.tension, <Tension />, "Напряжение")}
-      {sfx("whoosh", T.tension[0] + 22, 0.6)}
-      {sfx("whoosh", T.tension[0] + 44, 0.5)}
+      <Sequence from={T.tension} durationInFrames={T.product - T.tension} name="Напряжение">
+        <Tension />
+      </Sequence>
+      <Sfx at={T.tension} name="whip" volume={0.5} />
+      <Sfx at={T.tension + 20} name="record-scratch" volume={0.55} />
 
-      {inPhone && (
-        <div style={{ position: "absolute", inset: 0, opacity: Math.min(1, phoneIn * 1.4), transform: `translateY(${(1 - phoneIn) * 120}px)` }}>
-          <Phone>
-            {seq(T.intro, <Screen src="shots/me-intro.png"><Tap box={boxes["me-start"]} at={56} /></Screen>)}
-            {seq(T.rec, <RecFrames prefix="me" dur={L(T.rec)} />)}
-            {seq(T.analyzing, <Screen src="shots/me-analyzing.png" />)}
-            {seq(T.result, <Screen src="shots/me-result.png" zoom={{ from: 1, to: 1.55, at: 8, dur: 40, x: 195, y: 150 }} />)}
-            {seq(T.words, <Screen src="shots/me-words.png" zoom={{ from: 1.05, to: 1.5, at: 0, dur: 50, x: 195, y: 420 }} />)}
-            {seq(
-              T.mirror,
-              <Screen src="shots/me-sounds.png">
-                <Tap box={boxes["me-sound"]} at={10} />
-                <MirrorCallout />
-              </Screen>,
-            )}
-            {seq(
-              T.share,
-              <Screen src="shots/me-share.png" zoom={{ from: 1, to: 1.12, at: 0, dur: 90, x: 195, y: 300 }}>
-                <Tap box={boxes["me-challenge"]} at={72} />
-              </Screen>,
-            )}
-            {seq(T.chat, <ChatBubble />)}
-            {seq(T.friendIntro, <Screen src="shots/friend-intro.png"><Tap box={boxes["friend-start"]} at={30} /></Screen>)}
-            {seq(T.friendRec, <RecFrames prefix="friend" dur={L(T.friendRec)} />)}
-            {seq(T.friendResult, <Screen src="shots/friend-result.png" zoom={{ from: 1, to: 1.35, at: 6, dur: 30, x: 195, y: 90 }} />)}
-          </Phone>
-          {captions.map(([r, text], i) => (
-            <Sequence key={i} from={r[0]} durationInFrames={r[1] - r[0]} layout="none">
-              <CaptionSlot>
-                <Caption at={i > 0 && captions[i - 1][1] === text ? -30 : 0} size={vertical ? 74 : 80}>
-                  {text}
-                </Caption>
-              </CaptionSlot>
-            </Sequence>
-          ))}
-        </div>
-      )}
+      {allSegs.map((s, i) => (
+        <Sequence key={i} from={s.from} durationInFrames={len(s)} name={`${s.take}: ${s.caption}`}>
+          <AbsoluteFill style={{ background: C.field }}>
+            <Phone zoom={s.zoom} segLen={len(s)}>
+              <ScreenFrames take={s.take} start={s.start} rate={s.rate} />
+              {s === MIRROR_SEG && <MirrorCallout />}
+              {taps
+                .filter((t) => t.frame >= s.from && t.frame < s.from + len(s))
+                .map((t, j) => (
+                  <Sequence key={j} from={t.frame - s.from} layout="none">
+                    <Tap box={t.box} />
+                  </Sequence>
+                ))}
+            </Phone>
+            <CaptionBox text={s.caption} />
+          </AbsoluteFill>
+        </Sequence>
+      ))}
+      <Sfx at={T.product} name="whip" volume={0.45} />
+      {taps.map((t, i) => (
+        <Sfx key={i} at={t.frame} name="mouse-click" volume={0.7} />
+      ))}
+      <Sfx at={meSegs[2].from + 6} name="ding" volume={0.35} />
+      <Sfx at={MIRROR_SEG.from} name="switch" volume={0.5} />
 
-      {sfx("tap", T.intro[0] + 56)}
-      {sfx("ding", T.result[0] + 10, 0.5)}
-      {sfx("tap", T.mirror[0] + 10)}
-      {sfx("whoosh", T.mirror[0] + 18, 0.4)}
-      {sfx("tap", T.share[0] + 72)}
-      {sfx("whoosh", T.share[0] + 78, 0.6)}
-      {sfx("tick", T.chat[0] + 4, 0.8)}
-      {sfx("tap", T.friendIntro[0] + 30)}
-      {sfx("ding", T.friendResult[0] + 6, 0.7)}
+      <Sequence from={CHAT.from} durationInFrames={CHAT.dur} name="Ссылка подруге">
+        <ChatScene />
+      </Sequence>
+      <Sfx at={CHAT.from} name="whoosh" volume={0.6} />
+      <Sfx at={CHAT.from + 4} name="snapchat-notification" volume={0.6} />
+      <Sfx at={friendSegs[2].from + 6} name="ding" volume={0.45} />
 
-      {seq(T.cta, <CTA />, "CTA")}
-      {sfx("boom", T.cta[0], 0.6)}
+      <Sequence from={CTA.from} durationInFrames={CTA.dur} name="Призыв">
+        <CtaScene />
+      </Sequence>
+      <Sfx at={CTA.from} name="whip" volume={0.5} />
+      <Sfx at={CTA.from + 8} name="vine-boom" volume={0.4} />
     </AbsoluteFill>
   );
 };
