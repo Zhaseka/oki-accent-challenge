@@ -28,18 +28,18 @@ const len = (s: Seg) => Math.round(((s.end - s.start) / s.rate) * FPS);
 const raw: Omit<Seg, "from">[] = [
   { take: "me", start: 0.5, end: 2.2, rate: 1, caption: "Читаю скороговорку вслух" },
   { take: "me", start: 2.2, end: 5.8, rate: 1.6, caption: "30 секунд, без регистрации", zoom: { to: 1.22, x: 195, y: 170 } },
-  { take: "me", start: 5.8, end: 8.2, rate: 1, caption: `${me} из 100. Акцент слышно`, zoom: { to: 1.55, x: 120, y: 330 } },
-  { take: "me", start: 8.2, end: 10.0, rate: 1.3, caption: "И видно, на каком звуке" },
-  { take: "me", start: 10.0, end: 10.35, rate: 0.15, caption: "Камера подсказывает, как поставить рот" },
-  { take: "me", start: 10.4, end: 15.2, rate: 1.7, caption: "Кидаю вызов подруге" },
+  { take: "me", start: 5.8, end: 8.2, rate: 0.85, caption: `${me} из 100. Акцент слышно`, zoom: { to: 1.55, x: 120, y: 330 } },
+  { take: "me", start: 8.2, end: 10.0, rate: 0.85, caption: "И видно, на каком звуке" },
+  { take: "me", start: 10.0, end: 10.35, rate: 0.11, caption: "Камера показывает, как поставить рот" },
+  { take: "me", start: 10.4, end: 15.2, rate: 1.5, caption: "Кидаю вызов подруге" },
 ];
 const rawFriend: Omit<Seg, "from">[] = [
-  { take: "friend", start: 0.6, end: 2.2, rate: 1.1, caption: "Она открывает ссылку" },
+  { take: "friend", start: 0.6, end: 2.2, rate: 1, caption: "И проходит прямо в браузере" },
   { take: "friend", start: 2.2, end: 5.8, rate: 1.6, caption: "Читает ту же фразу", zoom: { to: 1.2, x: 195, y: 170 } },
-  { take: "friend", start: 5.8, end: 8.57, rate: 1, caption: `${friend}. Ладно, реванш`, zoom: { to: 1.45, x: 150, y: 300 } },
+  { take: "friend", start: 5.8, end: 8.57, rate: 0.8, caption: `${friend}. Ладно, реванш`, zoom: { to: 1.45, x: 150, y: 300 } },
 ];
 
-const T = { hook: 0, tension: 75, product: 165 };
+const T = { hook: 0, tension: 153, product: 288 };
 const place = (list: Omit<Seg, "from">[], at: number) => {
   let f = at;
   return list.map((s) => {
@@ -50,13 +50,27 @@ const place = (list: Omit<Seg, "from">[], at: number) => {
 };
 const meSegs = place(raw, T.product);
 const meEnd = meSegs.at(-1)!.from + len(meSegs.at(-1)!);
-const CHAT = { from: meEnd, dur: 45 };
+const CHAT = { from: meEnd, dur: 50 };
 const friendSegs = place(rawFriend, CHAT.from + CHAT.dur);
 const friendEnd = friendSegs.at(-1)!.from + len(friendSegs.at(-1)!);
 const CTA = { from: friendEnd, dur: 96 };
 export const TOTAL = CTA.from + CTA.dur;
 
 const MIRROR_SEG = meSegs[4];
+
+// Озвучка ElevenLabs (голос Marusya G): кадр начала и длина каждой реплики в кадрах.
+const VO: { file: string; from: number; dur: number }[] = [
+  { file: "1-hook", from: T.hook + 2, dur: 147 },
+  { file: "2-streak", from: T.tension + 4, dur: 132 },
+  { file: "3-read", from: meSegs[0].from, dur: 118 },
+  { file: "4-score", from: meSegs[2].from - 6, dur: 147 },
+  { file: "5-mirror", from: MIRROR_SEG.from + 2, dur: 92 },
+  { file: "6-dare", from: meSegs[5].from, dur: 96 },
+  { file: "7-friend", from: CHAT.from + 4, dur: 96 },
+  { file: "8-rematch", from: friendSegs[2].from - 30, dur: 137 },
+  { file: "9-cta", from: CTA.from + 14, dur: 58 },
+];
+const voiceAt = (f: number) => VO.some((v) => f >= v.from - 4 && f < v.from + v.dur);
 
 const events = (take: "me" | "friend") => rec.takes[take].events as Ev[];
 // Касания попадают в ролик там, где их сегмент.
@@ -266,14 +280,14 @@ function Hook() {
   const { vertical } = useLayout();
   const cardW = vertical ? 900 : 760;
   const s1 = spring({ frame: frame - 2, fps, config: { damping: 13, stiffness: 180 } });
-  const s2 = spring({ frame: frame - 30, fps, config: { damping: 13, stiffness: 180 } });
-  const shake = frame >= 30 && frame < 40 ? Math.sin(frame * 2.7) * 10 : 0;
+  const s2 = spring({ frame: frame - 76, fps, config: { damping: 13, stiffness: 180 } });
+  const shake = frame >= 76 && frame < 86 ? Math.sin(frame * 2.7) * 10 : 0;
   const card: CSSProperties = { position: "absolute", width: cardW, boxShadow: "0 40px 70px -30px rgba(0,0,0,.8)" };
   return (
     <AbsoluteFill style={{ background: C.ink, translate: `${shake}px 0` }}>
       <div style={{ position: "absolute", top: vertical ? 150 : 80, left: 70, right: 70 }}>
         <Words text={`У меня ${me}.`} size={vertical ? 120 : 110} color={C.paper} />
-        <Words text={`У подруги ${friend}.`} at={30} size={vertical ? 120 : 110} color="#ff8a5c" />
+        <Words text={`У подруги ${friend}.`} at={76} size={vertical ? 120 : 110} color="#ff8a5c" />
       </div>
       <Img
         src={staticFile("shots/card-me.png")}
@@ -290,7 +304,7 @@ function Hook() {
 function Tension() {
   const frame = useCurrentFrame();
   const { vertical } = useLayout();
-  const strike = interpolate(frame, [20, 30], [0, 1], { ...clamp, easing: ease });
+  const strike = interpolate(frame, [50, 60], [0, 1], { ...clamp, easing: ease });
   return (
     <WhipIn bg={C.paper}>
       <AbsoluteFill style={{ justifyContent: "center", padding: vertical ? 80 : 180, gap: 50 }}>
@@ -298,7 +312,7 @@ function Tension() {
           <Words text="Стрик 214 дней" size={vertical ? 130 : 140} />
           <div style={{ position: "absolute", left: -10, top: "50%", height: 16, background: C.bad, width: `calc(${strike * 100}% + 20px)` }} />
         </div>
-        {frame >= 36 && <Words text="а «three» так и не выговариваю" at={36} size={vertical ? 92 : 96} color={C.bad} />}
+        {frame >= 62 && <Words text="а «three» до сих пор не выговариваю" at={62} size={vertical ? 92 : 96} color={C.bad} />}
       </AbsoluteFill>
     </WhipIn>
   );
@@ -313,7 +327,7 @@ function ChatScene() {
   return (
     <WhipIn bg={C.ink}>
       <div style={{ position: "absolute", top: vertical ? 120 : 90, left: 70, right: 70 }}>
-        <Words text="Ей приходит ссылка" size={vertical ? 96 : 90} color={C.paper} />
+        <Words text="Она открывает ссылку" size={vertical ? 96 : 90} color={C.paper} />
       </div>
       <div
         style={{
@@ -373,19 +387,27 @@ export const Launch = () => {
   const allSegs = [...meSegs, ...friendSegs];
   return (
     <AbsoluteFill style={{ background: C.field, fontFamily }}>
-      <Audio src={staticFile("sfx/beat.wav")} volume={(f) => interpolate(f, [0, 10, TOTAL - 40, TOTAL], [0, 0.32, 0.32, 0], clamp)} />
+      <Audio
+        src={staticFile("sfx/beat.wav")}
+        volume={(f) => interpolate(f, [0, 10, TOTAL - 40, TOTAL], [0, 1, 1, 0], clamp) * (voiceAt(f) ? 0.12 : 0.3)}
+      />
+      {VO.map((v) => (
+        <Sequence key={v.file} from={v.from} durationInFrames={v.dur + 6} layout="none" name={`голос ${v.file}`}>
+          <Audio src={staticFile(`vo/${v.file}.mp3`)} volume={1} />
+        </Sequence>
+      ))}
 
       <Sequence from={T.hook} durationInFrames={T.tension - T.hook} name="Хук">
         <Hook />
       </Sequence>
       <Sfx at={2} name="vine-boom" volume={0.5} />
-      <Sfx at={30} name="vine-boom" volume={0.6} />
+      <Sfx at={76} name="vine-boom" volume={0.6} />
 
       <Sequence from={T.tension} durationInFrames={T.product - T.tension} name="Напряжение">
         <Tension />
       </Sequence>
       <Sfx at={T.tension} name="whip" volume={0.5} />
-      <Sfx at={T.tension + 20} name="record-scratch" volume={0.55} />
+      <Sfx at={T.tension + 50} name="record-scratch" volume={0.4} />
 
       {allSegs.map((s, i) => (
         <Sequence key={i} from={s.from} durationInFrames={len(s)} name={`${s.take}: ${s.caption}`}>
