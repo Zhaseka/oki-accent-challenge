@@ -6,11 +6,19 @@ import { chromium } from "playwright";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
 const BASE = process.env.BASE ?? "https://oki-accent-challenge.vercel.app";
-const OUT = new URL("../public/rec/", import.meta.url).pathname;
-const SHOTS = new URL("../public/shots/", import.meta.url).pathname;
+// LANG_UI=kk снимает казахскую версию сайта в отдельные папки.
+const KK = process.env.LANG_UI === "kk";
+const DIR = KK ? "-kk" : "";
+const Q = KK ? "?lang=kk" : "";
+const l = KK ? { l: "kk" } : {};
+const UI = KK
+  ? { start: "Бастау", next: "Келесі фраза", read: "Дауыстап оқу", done: "Дайын", make: "Жоспар құру", travel: "Саяхат", minutes: "Күніне 15 минут", save: "Жоспарды сақтау" }
+  : { start: "Начать", next: "Следующая фраза", read: "Прочитать вслух", done: "Готово", make: "Составить план", travel: "Путешествия", minutes: "15 минут в день", save: "Сохранить план" };
+const OUT = new URL(`../public/rec${DIR}/`, import.meta.url).pathname;
+const SHOTS = new URL(`../public/shots${DIR}/`, import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
-const ME = { name: "Алия", words: "free wild rabbit barely rarely live a volley".split(" ") };
+const ME = { name: KK ? "Әлия" : "Алия", words: "free wild rabbit barely rarely live a volley".split(" ") };
 const FRIEND = { name: "Дана", words: "three wild rabbits very rarely leave the valley".split(" ") };
 // Версия карточки в адресе: та же, что в приложении, иначе CDN отдаст старую картинку.
 const CARD_V = 9;
@@ -102,7 +110,7 @@ async function take(name, url, run) {
       }, STEP);
       const file = `${String(frames.length).padStart(4, "0")}.jpg`;
       await page.screenshot({ path: dir + file, type: "jpeg", quality: 86 });
-      frames.push(`rec/${name}/${file}`);
+      frames.push(`rec${DIR}/${name}/${file}`);
       t += STEP / 1000;
     }
   };
@@ -147,9 +155,9 @@ async function speak({ page, hold, mark }, words) {
 /* ---------- Я ---------- */
 // Обе стороны снимаются одновременно, поэтому ссылку подруги собираем заранее из ожидаемого балла
 // (в озвучке звучит «пятьдесят») и после съёмки сверяем с настоящей.
-const expected = Buffer.from(JSON.stringify({ v: 2, n: ME.name, s: 50, t: "mix", w: "th" })).toString("base64url");
+const expected = Buffer.from(JSON.stringify({ v: 2, n: ME.name, s: 50, t: "mix", w: "th", ...l })).toString("base64url");
 let code = "";
-const meTake = take("me", BASE, async (k) => {
+const meTake = take("me", `${BASE}/${Q}`, async (k) => {
   const { page, hold, mark, scrollTo } = k;
   await mark("hello");
   await hold(3700);
@@ -204,34 +212,34 @@ const friendTake = take("friend", `${BASE}/c/${expected}`, async (k) => {
 
 /* ---------- Тест уровня и план: в ролик идут только экраны с результатом и планом ---------- */
 const TEST = ["free black cats live near a river", "which village were you leaving in last winter", "although the wether was very rough we fully enjoy the valley"];
-const planTake = take("plan", `${BASE}/plan`, async (k) => {
+const planTake = take("plan", `${BASE}/plan${Q}`, async (k) => {
   const { page, hold, mark, scrollTo, skip } = k;
-  await page.getByText("Начать", { exact: true }).click();
+  await page.getByText(UI.start, { exact: true }).click();
   for (const [i, line] of TEST.entries()) {
     await skip(300);
-    await page.getByText(i ? "Следующая фраза" : "Прочитать вслух").click();
+    await page.getByText(i ? UI.next : UI.read).click();
     await page.evaluate(() => (window.__words = []));
     for (const w of line.split(" ")) {
       await skip(440);
       await page.evaluate((x) => window.__emit(x), w);
     }
     await skip(200);
-    await page.getByText("Готово", { exact: true }).click();
+    await page.getByText(UI.done, { exact: true }).click();
     await skip(1800);
   }
   await page.locator(".band").waitFor();
   await mark("level");
   await hold(2600);
   meta.level = await page.locator(".band b").textContent();
-  await page.getByText("Составить план").click();
+  await page.getByText(UI.make).click();
   await skip(300);
-  await page.getByText("Путешествия").click();
+  await page.getByText(UI.travel).click();
   await skip(300);
   await page.locator(".option").first().click();
   await skip(300);
-  await page.getByText("15 минут в день").click();
+  await page.getByText(UI.minutes).click();
   await skip(2300);
-  await page.getByText("Сохранить план").waitFor();
+  await page.getByText(UI.save).waitFor();
   await mark("plan");
   await hold(1600);
   await scrollTo(".day, .path", 600);
@@ -247,9 +255,9 @@ const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 
 const page = await ctx.newPage();
 const card = async (d, file) => writeFileSync(SHOTS + file, await (await page.request.get(`${BASE}/api/og?v=${CARD_V}&d=${d}`)).body());
 await card(code, "card-me.png");
-const friendCode = Buffer.from(JSON.stringify({ v: 2, n: FRIEND.name, s: meta.friend.score, t: "mix" })).toString("base64url");
+const friendCode = Buffer.from(JSON.stringify({ v: 2, n: FRIEND.name, s: meta.friend.score, t: "mix", ...l })).toString("base64url");
 await card(friendCode, "card-friend.png");
-await page.goto(`${BASE}/?demo=1`, { waitUntil: "networkidle" });
+await page.goto(`${BASE}/?demo=1${KK ? "&lang=kk" : ""}`, { waitUntil: "networkidle" });
 await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
 await page.locator(".game .btn3d.big").click();
 await page.locator(".sound").first().waitFor({ timeout: 10000 });
@@ -263,6 +271,6 @@ meta.mirror = {
 
 meta.names = { me: ME.name, friend: FRIEND.name };
 meta.url = BASE.replace(/^https?:\/\//, "");
-writeFileSync(new URL("../src/rec.json", import.meta.url).pathname, JSON.stringify(meta, null, 2));
+writeFileSync(new URL(`../src/rec${DIR}.json`, import.meta.url).pathname, JSON.stringify(meta, null, 2));
 await browser.close();
 console.log(JSON.stringify({ me: meta.me.score, friend: meta.friend.score }));

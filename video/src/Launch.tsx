@@ -3,13 +3,23 @@ import { loadFont } from "@remotion/google-fonts/Inter";
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { LiveCat } from "./LiveCat";
-import rec from "./rec.json";
+import recRu from "./rec.json";
+import recKk from "./rec-kk.json";
+
+declare const process: { env: { REMOTION_LANG?: string } };
+
+// Язык ролика задаётся при сборке: REMOTION_LANG=kk даёт казахскую версию со своей записью сайта и озвучкой.
+const KK = process.env.REMOTION_LANG === "kk";
+const rec = KK ? recKk : recRu;
+const SHOTS = KK ? "shots-kk" : "shots";
+const VOICE = KK ? "vo/kk" : "vo";
+const L = <T,>(ru: T, kk: T) => (KK ? kk : ru);
 
 // Ролик в стиле сайта и Oki: небо с холмом, кремовые карточки, оранжевые объёмные кнопки, иллюстрированный кот.
 // В телефоне живая запись экрана боевого демо; монтаж режет её по тайм-кодам касаний.
 
-const { fontFamily } = loadFont("normal", { weights: ["600", "800"], subsets: ["latin", "cyrillic"] });
-loadFont("italic", { weights: ["800"], subsets: ["latin", "cyrillic"] });
+const { fontFamily } = loadFont("normal", { weights: ["600", "800"], subsets: ["latin", "cyrillic", "cyrillic-ext"] });
+loadFont("italic", { weights: ["800"], subsets: ["latin", "cyrillic", "cyrillic-ext"] });
 
 const C = {
   sky: "linear-gradient(180deg, #1f6dcf 0%, #4793e6 48%, #bfe0fb 100%)",
@@ -53,24 +63,27 @@ const cut = (take: Seg["take"], start: number, end: number, secs: number, captio
   zoom,
 });
 const raw = [
-  cut("me", 0, m("record-tap") - 0.15, 3.55, "Кот Оки зовёт заниматься"),
-  cut("me", m("record-tap") - 0.15, m("result"), 3.1, "Читаю вслух, а кот слушает", { to: 1.14, x: 195, y: 360 }),
-  cut("me", m("result"), m("scroll-sounds"), 2.8, `${me} из 100. Акцент слышно`, { to: 1.12, x: 195, y: 220 }),
-  cut("me", m("scroll-sounds"), m("sound-row") + 0.2, 2.15, "И видно, на каком звуке"),
-  cut("me", m("sound-row") + 0.2, m("scroll-share"), 3.15, "Камера показывает, как поставить рот"),
-  cut("me", m("scroll-share"), m("end"), 3.2, "Кидаю вызов подруге"),
+  cut("me", 0, m("record-tap") - 0.15, L(3.55, 4.05), L("Кот Оки зовёт заниматься", "Оки мысық сабаққа шақырады")),
+  cut("me", m("record-tap") - 0.15, m("result"), L(3.1, 3.3), L("Читаю вслух, а кот слушает", "Мен оқимын, мысық тыңдайды"), { to: 1.14, x: 195, y: 360 }),
+  cut("me", m("result"), m("scroll-sounds"), 2.8, L(`${me} из 100. Акцент слышно`, `100-ден ${me}. Акцент естіледі`), { to: 1.12, x: 195, y: 220 }),
+  cut("me", m("scroll-sounds"), m("sound-row") + 0.2, 2.15, L("И видно, на каком звуке", "Қай дыбыста екені де көрінеді")),
+  cut("me", m("sound-row") + 0.2, m("scroll-share"), 3.15, L("Камера показывает, как поставить рот", "Камера ауызды қалай қоюды көрсетеді")),
+  cut("me", m("scroll-share"), m("end"), 3.2, L("Кидаю вызов подруге", "Құрбымды сынға шақырамын")),
 ];
 const rawFriend = [
-  cut("friend", 0.4, f("speak"), 1.6, "И проходит прямо в браузере"),
-  cut("friend", f("speak"), f("result"), 2, "Читает ту же фразу", { to: 1.14, x: 195, y: 360 }),
-  cut("friend", f("result"), f("end"), 5.7, `${friend}. Ладно, реванш`, { to: 1.08, x: 195, y: 260 }),
+  cut("friend", 0.4, f("speak"), 1.6, L("И проходит прямо в браузере", "Бірден браузерде оқиды")),
+  cut("friend", f("speak"), f("result"), 2, L("Читает ту же фразу", "Дәл сол фразаны оқиды"), { to: 1.14, x: 195, y: 360 }),
+  cut("friend", f("result"), f("end"), L(5.7, 6.1), L(`${friend}. Ладно, реванш`, `${friend}. Жарайды, қайта жарысамыз`), { to: 1.08, x: 195, y: 260 }),
 ];
 const rawPlan = [
-  cut("plan", p("level"), p("plan"), 1.75, "Кот назовёт твой уровень"),
-  cut("plan", p("plan"), p("end"), 1.75, "И соберёт план на каждый день"),
+  cut("plan", p("level") + L(0, 0.25), p("plan"), 1.75, L("Кот назовёт твой уровень", "Мысық деңгейіңді айтады")),
+  cut("plan", p("plan") + L(0, 0.35), p("end"), 1.75, L("И соберёт план на каждый день", "Күнделікті жоспар да құрады")),
 ];
 
-const T = { hook: 0, tension: 140, product: 277 };
+const T = L({ hook: 0, tension: 140, product: 277 }, { hook: 0, tension: 148, product: 289 });
+// Когда звучит балл подруги и когда зачёркивается стрик.
+const FRIEND_AT = L(72, 84);
+const STRIKE_AT = L(50, 62);
 const place = (list: Omit<Seg, "from">[], at: number) => {
   let from = at;
   return list.map((s) => {
@@ -93,18 +106,18 @@ const MIRROR_SEG = meSegs[4];
 
 // Озвучка ElevenLabs: рассказчица Marusya G и голос кота с сайта. Кадр начала и длина реплики в кадрах.
 const VO: { file: string; from: number; dur: number }[] = [
-  { file: "1-hook", from: T.hook + 2, dur: 131 },
-  { file: "2-streak", from: T.tension + 4, dur: 132 },
-  { file: "cat-hello", from: meSegs[0].from + 2, dur: 103 },
-  { file: "3-read", from: meSegs[1].from + 3, dur: 86 },
-  { file: "4-score", from: meSegs[2].from, dur: 147 },
-  { file: "5-mirror", from: MIRROR_SEG.from + 2, dur: 92 },
-  { file: "6-dare", from: meSegs[5].from, dur: 96 },
-  { file: "7-friend", from: CHAT.from + 4, dur: 96 },
-  { file: "cat-wow", from: friendSegs[2].from + 4, dur: 66 },
-  { file: "8-rematch", from: friendSegs[2].from + 70, dur: 99 },
-  { file: "10-plan", from: planSegs[0].from + 4, dur: 92 },
-  { file: "9-cta", from: CTA.from + 14, dur: 58 },
+  { file: "1-hook", from: T.hook + 2, dur: L(131, 143) },
+  { file: "2-streak", from: T.tension + 4, dur: L(132, 136) },
+  { file: "cat-hello", from: meSegs[0].from + 2, dur: L(103, 118) },
+  { file: "3-read", from: meSegs[1].from + 3, dur: L(86, 94) },
+  { file: "4-score", from: meSegs[2].from, dur: L(147, 128) },
+  { file: "5-mirror", from: MIRROR_SEG.from + 2, dur: L(92, 90) },
+  { file: "6-dare", from: meSegs[5].from, dur: L(96, 67) },
+  { file: "7-friend", from: CHAT.from + 4, dur: L(96, 78) },
+  { file: "cat-wow", from: friendSegs[2].from + 4, dur: L(66, 64) },
+  { file: "8-rematch", from: friendSegs[2].from + 70, dur: L(99, 107) },
+  { file: "10-plan", from: planSegs[0].from + 4, dur: L(92, 83) },
+  { file: "9-cta", from: CTA.from + 14, dur: L(58, 56) },
 ];
 const voiceAt = (f: number) => VO.some((v) => f >= v.from - 4 && f < v.from + v.dur);
 
@@ -279,9 +292,9 @@ function MirrorCallout() {
         {/* Камеры в headless нет: место видео занимает кот, а не чужое лицо. */}
         <div style={{ position: "relative", flex: 1.3, aspectRatio: "4 / 3", background: C.sky, borderRadius: 4.5 * u, overflow: "hidden" }}>
           <Img src={staticFile("cat-mic.png")} style={{ position: "absolute", left: "14%", top: "7%", width: "72%" }} />
-          <span style={{ position: "absolute", left: 3 * u, bottom: 2 * u, color: "#fff", fontSize: 3.6 * u, fontWeight: 800 }}>Ты</span>
+          <span style={{ position: "absolute", left: 3 * u, bottom: 2 * u, color: "#fff", fontSize: 3.6 * u, fontWeight: 800 }}>{L("Ты", "Сен")}</span>
         </div>
-        <Img src={staticFile("shots/mirror-target.png")} style={{ flex: 1, width: 0, minWidth: 0, borderRadius: 4.5 * u }} />
+        <Img src={staticFile(`${SHOTS}/mirror-target.png`)} style={{ flex: 1, width: 0, minWidth: 0, borderRadius: 4.5 * u }} />
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: `${1 * u}px ${4 * u}px`, fontSize: 3.6 * u, fontWeight: 600 }}>
         {rec.mirror.rules.map((r, i) => {
@@ -375,25 +388,25 @@ function Hook() {
   const { vertical } = useLayout();
   const cardW = vertical ? 860 : 700;
   const s1 = spring({ frame: frame + 6, fps, config: { damping: 13, stiffness: 180 } });
-  const s2 = spring({ frame: frame - 72, fps, config: { damping: 13, stiffness: 180 } });
-  const shake = frame >= 72 && frame < 82 ? Math.sin(frame * 2.7) * 10 : 0;
+  const s2 = spring({ frame: frame - FRIEND_AT, fps, config: { damping: 13, stiffness: 180 } });
+  const shake = frame >= FRIEND_AT && frame < FRIEND_AT + 10 ? Math.sin(frame * 2.7) * 10 : 0;
   const card: CSSProperties = { position: "absolute", width: cardW, borderRadius: 40, boxShadow: "0 0 0 8px #fff, 0 50px 70px -30px rgba(10,40,90,.7)" };
   return (
     <AbsoluteFill style={{ translate: `${shake}px 0` }}>
       <Sky>
         <div style={{ position: "absolute", top: vertical ? 130 : 70, left: 70, right: 70 }}>
-          <Words text={`У меня ${me}.`} at={-4} size={vertical ? 128 : 112} color="#fff" />
-          <Words text={`У подруги ${friend}.`} at={72} size={vertical ? 128 : 112} color="#ffd166" />
+          <Words text={L(`У меня ${me}.`, `Менде ${me}.`)} at={-4} size={vertical ? 128 : 112} color="#fff" />
+          <Words text={L(`У подруги ${friend}.`, `Құрбымда ${friend}.`)} at={FRIEND_AT} size={vertical ? 128 : 112} color="#ffd166" />
         </div>
         <Img
-          src={staticFile("shots/card-me.png")}
+          src={staticFile(`${SHOTS}/card-me.png`)}
           style={{ ...card, left: vertical ? 50 : 120, top: vertical ? 490 : 390, rotate: "-4deg", scale: 0.6 + 0.4 * s1, opacity: Math.min(1, s1 * 2) }}
         />
         <Img
-          src={staticFile("shots/card-friend.png")}
+          src={staticFile(`${SHOTS}/card-friend.png`)}
           style={{ ...card, left: vertical ? 170 : 900, top: vertical ? 940 : 250, rotate: "3deg", scale: 0.6 + 0.4 * s2, opacity: Math.min(1, s2 * 2) }}
         />
-        <CatIn pose="joy" at={80} style={vertical ? { left: 40, bottom: 60, height: 520 } : { right: 90, bottom: 40, height: 460 }} />
+        <CatIn pose="joy" at={FRIEND_AT + 8} style={vertical ? { left: 40, bottom: 60, height: 520 } : { right: 90, bottom: 40, height: 460 }} />
       </Sky>
     </AbsoluteFill>
   );
@@ -402,17 +415,17 @@ function Hook() {
 function Tension() {
   const frame = useCurrentFrame();
   const { vertical } = useLayout();
-  const strike = interpolate(frame, [50, 60], [0, 1], { ...clamp, easing: ease });
+  const strike = interpolate(frame, [STRIKE_AT, STRIKE_AT + 10], [0, 1], { ...clamp, easing: ease });
   const size = vertical ? 108 : 130;
   return (
     <WhipIn bg={C.paper}>
       <div style={{ position: "absolute", left: vertical ? 80 : 130, top: vertical ? 300 : 210, width: vertical ? 920 : 1050 }}>
         <div style={{ position: "relative", display: "inline-block" }}>
-          <Words text="Стрик 214 дней" size={size} />
+          <Words text={L("Стрик 214 дней", "Стрик 214 күн")} size={size} />
           <div style={{ position: "absolute", left: -14, top: "50%", height: 18, borderRadius: 9, background: C.orange, width: `calc(${strike * 100}% + ${strike * 28}px)` }} />
         </div>
         <div style={{ marginTop: 50 }}>
-          {frame >= 62 && <Words text="а «three» до сих пор не выговариваю" at={62} size={vertical ? 92 : 92} color={C.orange1} />}
+          {frame >= STRIKE_AT + 12 && <Words text={L("а «three» до сих пор не выговариваю", "ал «three» сөзін әлі айта алмаймын")} at={STRIKE_AT + 12} size={vertical ? 92 : 92} color={C.orange1} />}
         </div>
       </div>
       <CatIn pose="shy" at={8} style={vertical ? { right: 90, bottom: 90, height: 860 } : { right: 90, bottom: 40, height: 800 }} />
@@ -430,7 +443,7 @@ function ChatScene() {
     <WhipIn bg="#4793e6">
       <Sky>
         <div style={{ position: "absolute", top: vertical ? 150 : 80, left: 70, right: 70 }}>
-          <Words text="Она открывает ссылку" size={vertical ? 104 : 92} color="#fff" />
+          <Words text={L("Она открывает ссылку", "Ол сілтемені ашады")} size={vertical ? 104 : 92} color="#fff" />
         </div>
         <div
           style={{
@@ -448,8 +461,8 @@ function ChatScene() {
             fontFamily,
           }}
         >
-          <Img src={staticFile("shots/card-me.png")} style={{ width: "100%", borderRadius: 32 }} />
-          <div style={{ color: C.ink, fontSize: 44, fontWeight: 800, letterSpacing: "-0.02em", margin: "22px 10px 6px" }}>{`${meName}: ${me}/100. Побьёшь?`}</div>
+          <Img src={staticFile(`${SHOTS}/card-me.png`)} style={{ width: "100%", borderRadius: 32 }} />
+          <div style={{ color: C.ink, fontSize: 44, fontWeight: 800, letterSpacing: "-0.02em", margin: "22px 10px 6px" }}>{L(`${meName}: ${me}/100. Побьёшь?`, `${meName}: ${me}/100. Асып түсесің бе?`)}</div>
           <div style={{ color: C.orange1, fontSize: 32, fontWeight: 600, margin: "0 10px 8px" }}>{rec.url}</div>
         </div>
         {vertical && <CatIn pose="mic" at={8} style={{ right: 110, bottom: 70, height: 560 }} />}
@@ -467,7 +480,7 @@ function CtaScene() {
     <WhipIn bg="#4793e6">
       <Sky>
         <div style={{ position: "absolute", left: vertical ? 70 : 120, right: vertical ? 70 : 860, top: vertical ? 190 : 200, display: "flex", flexDirection: "column", gap: 40, fontFamily }}>
-          <Words text="Побьёшь мой счёт?" size={vertical ? 148 : 128} color="#fff" />
+          <Words text={L("Побьёшь мой счёт?", "Менен асып түсесің бе?")} size={vertical ? 148 : 128} color="#fff" />
           <div style={{ opacity: interpolate(frame, [14, 24], [0, 1], clamp), display: "flex", flexDirection: "column", gap: 30 }}>
             <div
               style={{
@@ -485,7 +498,7 @@ function CtaScene() {
             >
               {rec.url}
             </div>
-            <div style={{ color: "#fff", fontSize: vertical ? 42 : 38, fontWeight: 600 }}>30 секунд. Без регистрации</div>
+            <div style={{ color: "#fff", fontSize: vertical ? 42 : 38, fontWeight: 600 }}>{L("30 секунд. Без регистрации", "30 секунд. Тіркелусіз")}</div>
           </div>
         </div>
         <CatIn pose="mic" at={6} style={vertical ? { left: 190, bottom: 110, height: 960 } : { right: 130, bottom: 60, height: 860 }} />
@@ -514,7 +527,7 @@ export const Launch = () => {
       />
       {VO.map((v) => (
         <Sequence key={v.file} from={v.from} durationInFrames={v.dur + 6} layout="none" name={`голос ${v.file}`}>
-          <Audio src={staticFile(`vo/${v.file}.mp3`)} volume={1} />
+          <Audio src={staticFile(`${VOICE}/${v.file}.mp3`)} volume={1} />
         </Sequence>
       ))}
 
@@ -522,13 +535,13 @@ export const Launch = () => {
         <Hook />
       </Sequence>
       <Sfx at={2} name="vine-boom" volume={0.5} />
-      <Sfx at={72} name="vine-boom" volume={0.6} />
+      <Sfx at={FRIEND_AT} name="vine-boom" volume={0.6} />
 
       <Sequence from={T.tension} durationInFrames={T.product - T.tension} name="Напряжение">
         <Tension />
       </Sequence>
       <Sfx at={T.tension} name="whip" volume={0.5} />
-      <Sfx at={T.tension + 50} name="record-scratch" volume={0.4} />
+      <Sfx at={T.tension + STRIKE_AT} name="record-scratch" volume={0.4} />
 
       {allSegs.map((s, i) => (
         <Sequence key={i} from={s.from} durationInFrames={len(s)} name={`${s.take}: ${s.caption}`}>
