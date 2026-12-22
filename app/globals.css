@@ -310,6 +310,11 @@ p {
   min-height: 664px;
 }
 
+/* В вызове сверху ещё плашка «ты против друга». */
+.phase-result .hero:has(.versus) {
+  min-height: 716px;
+}
+
 .hill {
   position: absolute;
   z-index: 1;
